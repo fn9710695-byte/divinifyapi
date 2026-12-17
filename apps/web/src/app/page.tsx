@@ -1,29 +1,37 @@
 import Link from 'next/link';
+import { PrayerBoard } from '@/components/PrayerBoard';
 import { CITIES, cityOrDefault } from '@/lib/cities';
 import { PrayerTimesResponse, api } from '@/lib/api';
 
 export const revalidate = 3600;
 
+function istDate(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ city?: string }> }) {
   const { city: cityParam } = await searchParams;
   const key = cityOrDefault(cityParam);
   const city = CITIES[key];
+  const q = `lat=${city.lat}&lng=${city.lng}&method=KARACHI&school=HANAFI`;
 
-  let prayer: PrayerTimesResponse | null = null;
+  let today: PrayerTimesResponse | null = null;
+  let tomorrow: PrayerTimesResponse | null = null;
   try {
-    prayer = await api<PrayerTimesResponse>(
-      `/prayer/times?lat=${city.lat}&lng=${city.lng}&method=KARACHI&school=HANAFI`,
-      { revalidate: 3600 },
-    );
+    [today, tomorrow] = await Promise.all([
+      api<PrayerTimesResponse>(`/prayer/times?${q}&date=${istDate()}`, { revalidate: 3600 }),
+      api<PrayerTimesResponse>(`/prayer/times?${q}&date=${istDate(1)}`, { revalidate: 3600 }),
+    ]);
   } catch {
-    prayer = null;
+    today = null;
   }
 
   return (
     <>
       <h1>Prayer times in {city.name}</h1>
       <p className="muted">
-        {prayer ? `${prayer.hijri.text} · ${prayer.date}` : 'Prayer times are unavailable right now.'}
+        {today ? `${today.hijri.text} · ${today.date}` : 'Prayer times are unavailable right now.'}
         {' · '}Karachi method, Hanafi Asr. Ramadan and Eid dates follow local moon sighting.
       </p>
 
@@ -35,21 +43,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
         ))}
       </div>
 
-      {prayer && (
-        <div className="prayer-grid">
-          {Object.entries(prayer.times).map(([name, time]) => (
-            <div key={name} className="prayer">
-              <div className="name">{name}</div>
-              <div className="time">{time}</div>
-            </div>
-          ))}
-        </div>
+      {today && (
+        <>
+          <PrayerBoard prayers={today.prayers} sunrise={today.sunrise} tomorrowFajr={tomorrow?.prayers[0]} />
+          <p>
+            <Link href={`/timetable?city=${key}`}>See this month&apos;s timetable →</Link>
+          </p>
+        </>
       )}
 
       <div className="grid">
         <Link href={`/scholars?city=${city.name}`} className="card">
-          <strong>Book a verified imam</strong>
-          <p className="muted">Quran khwani, nikah, aqiqah and du&apos;a gatherings at home or a venue.</p>
+          <strong>Book a verified imam or hafiz</strong>
+          <p className="muted">Quran khwani, nikah, aqiqah, Quran classes and du&apos;a gatherings.</p>
+        </Link>
+        <Link href="/shop" className="card">
+          <strong>Shop</strong>
+          <p className="muted">Qurans, Islamic books, prayer mats, attar and gift hampers from verified sellers.</p>
         </Link>
         <Link href="/zakat" className="card">
           <strong>Calculate your Zakat</strong>

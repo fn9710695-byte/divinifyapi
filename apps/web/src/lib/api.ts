@@ -46,6 +46,14 @@ export interface PrayerTimesResponse {
   date: string;
   hijri: { text: string };
   times: Record<'fajr' | 'sunrise' | 'dhuhr' | 'asr' | 'maghrib' | 'isha', string>;
+  prayers: { key: string; name: string; time: string; at: string }[];
+  sunrise: string;
+  ramadan: { sehriEnds: string; iftar: string };
+}
+
+export interface ProductListing extends Listing {
+  stock: number | null;
+  store: { slug: string; name: string };
 }
 
 export interface ScholarSummary {

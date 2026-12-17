@@ -1,9 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Faith, School, ScholarRole } from '@divinifyy/shared';
 import { SQL, and, arrayContains, eq, sql } from 'drizzle-orm';
-import { PG, conflict, notFound, pgCode } from '../common/errors';
+import { PG, badRequest, conflict, notFound, pgCode } from '../common/errors';
 import { DB, Database } from '../db/db.module';
-import { scholars, users } from '../db/schema';
+import { scholars, storefronts, users } from '../db/schema';
+import { validateSlug } from '../storefronts/slug';
 
 export interface ApplyInput {
   displayName: string;
@@ -17,6 +18,14 @@ export interface ApplyInput {
   longitude?: number;
   homeVisitsAllowed?: boolean;
   bio?: string;
+}
+
+export interface AdminCreateInput extends ApplyInput {
+  /** The scholar's phone number, E.164. They sign in with it by OTP. */
+  phone: string;
+  policeVerified?: boolean;
+  /** Optionally open their storefront at the same time. */
+  store?: { slug: string; name: string; tagline?: string };
 }
 
 export interface SearchInput {
@@ -58,6 +67,60 @@ export class ScholarsService {
       if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('You have already applied');
       throw err;
     }
+  }
+
+  /**
+   * Admin adds a hafiz, imam or other scholar directly, already approved.
+   * Creates the user account for their phone if it doesn't exist yet.
+   */
+  async createByAdmin(input: AdminCreateInput) {
+    const { phone, store, policeVerified, ...profile } = input;
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw badRequest('Phone must be in international format, e.g. +919876543210');
+    if (store) validateSlug(store.slug);
+
+    return this.db.transaction(async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({ phone, name: profile.displayName, roles: ['CUSTOMER', 'SCHOLAR'] })
+        .onConflictDoUpdate({
+          target: users.phone,
+          set: {
+            roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['SCHOLAR']::user_role[])))`,
+          },
+        })
+        .returning();
+
+      let scholar;
+      try {
+        [scholar] = await tx
+          .insert(scholars)
+          .values({
+            ...profile,
+            userId: user.id,
+            verificationStatus: 'APPROVED',
+            verifiedAt: new Date(),
+            policeVerified: policeVerified ?? false,
+          })
+          .returning();
+      } catch (err) {
+        if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('This phone number already has a scholar profile');
+        throw err;
+      }
+
+      let storefront = null;
+      if (store) {
+        try {
+          [storefront] = await tx
+            .insert(storefronts)
+            .values({ ...store, scholarId: scholar.id })
+            .returning();
+        } catch (err) {
+          if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('That store address is taken');
+          throw err;
+        }
+      }
+      return { scholar, storefront };
+    });
   }
 
   async byUser(userId: string) {

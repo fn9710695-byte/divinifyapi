@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ListingType } from '@divinifyy/shared';
-import { and, eq } from 'drizzle-orm';
+import { SQL, and, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { DB, Database } from '../db/db.module';
-import { listings, storefronts } from '../db/schema';
+import { listings, scholars, storefronts } from '../db/schema';
 import { StorefrontsService } from '../storefronts/storefronts.service';
 
 export interface ListingInput {
@@ -82,6 +82,55 @@ export class ListingsService {
       .where(eq(listings.id, id))
       .returning();
     return l;
+  }
+
+  /** Admin adds a product or service to any store; it goes live straight away. */
+  async createForStore(storefrontId: string, input: ListingInput) {
+    ListingsService.validate(input);
+    const [store] = await this.db.select().from(storefronts).where(eq(storefronts.id, storefrontId));
+    if (!store) throw notFound('Storefront');
+    const [l] = await this.db
+      .insert(listings)
+      .values({ ...input, storefrontId, status: 'LIVE', reviewNote: 'Added by admin' })
+      .returning();
+    return l;
+  }
+
+  /** All of the signed-in seller's listings, in any status. */
+  async mine(userId: string) {
+    const store = await this.stores.mine(userId);
+    return this.db
+      .select()
+      .from(listings)
+      .where(eq(listings.storefrontId, store.id))
+      .orderBy(desc(listings.createdAt));
+  }
+
+  /**
+   * The public shop: live listings from approved scholars' stores.
+   * Defaults to products (digital and physical).
+   */
+  async catalogue(q: { types?: ListingType[]; search?: string; store?: string }) {
+    const types = q.types?.length ? q.types : (['DIGITAL', 'PHYSICAL'] as ListingType[]);
+    const where: SQL[] = [
+      eq(listings.status, 'LIVE'),
+      inArray(listings.type, types),
+      eq(scholars.verificationStatus, 'APPROVED'),
+    ];
+    if (q.store) where.push(eq(storefronts.slug, q.store));
+    if (q.search) {
+      const term = `%${q.search.replace(/[%_]/g, '')}%`;
+      where.push(or(ilike(listings.title, term), ilike(listings.description, term))!);
+    }
+    const rows = await this.db
+      .select({ listing: listings, store: { slug: storefronts.slug, name: storefronts.name } })
+      .from(listings)
+      .innerJoin(storefronts, eq(storefronts.id, listings.storefrontId))
+      .innerJoin(scholars, eq(scholars.id, storefronts.scholarId))
+      .where(and(...where))
+      .orderBy(desc(listings.createdAt))
+      .limit(100);
+    return rows.map((r) => ({ ...r.listing, store: r.store }));
   }
 
   async publicGet(id: string) {

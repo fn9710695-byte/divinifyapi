@@ -70,6 +70,18 @@ export class PrayerService {
         maghrib: fmt(pt.maghrib),
         isha: fmt(pt.isha),
       },
+      // The five daily prayers, in order. Sunrise is not a prayer; it marks
+      // the end of Fajr time and is returned separately.
+      prayers: (
+        [
+          ['fajr', 'Fajr', pt.fajr],
+          ['dhuhr', 'Dhuhr', pt.dhuhr],
+          ['asr', 'Asr', pt.asr],
+          ['maghrib', 'Maghrib', pt.maghrib],
+          ['isha', 'Isha', pt.isha],
+        ] as const
+      ).map(([key, name, t]) => ({ key, name, time: fmt(t), at: t.toISOString() })),
+      sunrise: fmt(pt.sunrise),
       // Sehri ends at Fajr; iftar is at Maghrib.
       ramadan: { sehriEnds: fmt(pt.fajr), iftar: fmt(pt.maghrib) },
       utc: {
@@ -80,6 +92,24 @@ export class PrayerService {
         maghrib: pt.maghrib.toISOString(),
         isha: pt.isha.toISOString(),
       },
+    };
+  }
+
+  /** A month's timetable: the five prayers and sunrise for every day. */
+  month(q: Omit<PrayerQuery, 'date'> & { month: string }) {
+    const [y, m] = q.month.split('-').map(Number);
+    if (!y || !m || m < 1 || m > 12) throw new Error('month must be YYYY-MM');
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      month: q.month,
+      timeZone: q.timeZone,
+      method: q.method,
+      asrSchool: q.school === 'HANAFI' ? 'HANAFI' : 'STANDARD',
+      days: Array.from({ length: days }, (_, i) => {
+        const date = `${q.month}-${String(i + 1).padStart(2, '0')}`;
+        const t = this.times({ ...q, date });
+        return { date, hijri: t.hijri.text, sunrise: t.sunrise, ...Object.fromEntries(t.prayers.map((p) => [p.key, p.time])) };
+      }),
     };
   }
 

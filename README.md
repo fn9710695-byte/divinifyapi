@@ -13,7 +13,7 @@ document *Divinifyy 2.0 for Muslim users — product and system architecture*.
 | Path | What it is |
 | --- | --- |
 | `apps/api` | NestJS API: auth, scholars, storefronts, listings, bookings, orders, payments, ledger, giving, prayer times, admin |
-| `apps/web` | Next.js website: prayer times, scholar search, public storefronts (`/s/<slug>`), Zakat calculator |
+| `apps/web` | Next.js website: five daily prayers with next-prayer countdown, monthly timetable, shop with cart and checkout, public storefronts (`/s/<slug>`), scholar search, Zakat calculator, seller dashboard (`/dashboard`) and admin panel (`/admin`) |
 | `apps/customer` | Expo (React Native) customer app skeleton: prayer times, scholars, OTP sign-in |
 | `apps/scholar` | Expo scholar app skeleton: bookings with accept, en route, start and finish codes |
 | `packages/shared` | Types and rules shared everywhere: booking state machine, money helpers, Zakat calculator, seller plans and commission |
@@ -31,8 +31,7 @@ pnpm --filter @divinifyy/api build
 pnpm db:migrate
 pnpm db:seed                     # admin, Shariah board member, an imam with a storefront, causes
 pnpm --filter @divinifyy/api dev # http://localhost:4000/api, API docs at /api/docs
-echo "NEXT_PUBLIC_API_URL=http://localhost:4000/api" > apps/web/.env.local
-pnpm --filter @divinifyy/web dev # http://localhost:3000
+pnpm --filter @divinifyy/web dev # http://localhost:3000 (proxies /api to :4000)
 pnpm --filter @divinifyy/customer dev
 ```
 
@@ -115,6 +114,16 @@ pnpm -r typecheck
 ```
 
 CI runs all of these on every push and pull request.
+
+## Using the website
+
+- **Admin** (`/admin`, sign in as an admin): add a hafiz, imam or other scholar
+  directly (already verified, optionally with their store), add products to any
+  store (live immediately), review sellers' listings and approve applications.
+- **Sellers** (`/dashboard`): open a store, add products and services; they go
+  live after review.
+- **Customers**: browse `/shop`, add to cart, sign in with their phone and pay.
+  Without Razorpay keys, checkout runs in test mode.
 
 ## Design decisions that matter
 

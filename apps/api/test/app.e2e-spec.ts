@@ -381,9 +381,75 @@ describe('Divinifyy API', () => {
     await api().get('/prayer/times?lat=999&lng=0').expect(400);
   });
 
+  it('lets an admin add a hafiz directly, with a store, without an application', async () => {
+    const body = {
+      phone: '+919800000050',
+      displayName: 'Hafiz Yusuf',
+      roles: ['HAFIZ', 'QARI'],
+      school: 'SHAFII',
+      gender: 'MALE',
+      languages: ['ml', 'ar'],
+      city: 'Kozhikode',
+      store: { slug: 'hafiz-yusuf', name: 'Hafiz Yusuf Quran Classes' },
+    };
+    await api().post('/admin/scholars').set(auth(customer)).send(body).expect(403);
+    const r = await api().post('/admin/scholars').set(auth(admin)).send(body).expect(201);
+    expect(r.body.scholar.verificationStatus).toBe('APPROVED');
+    expect(r.body.storefront.slug).toBe('hafiz-yusuf');
+    await api().post('/admin/scholars').set(auth(admin)).send(body).expect(409);
+
+    const found = await api().get('/scholars?role=HAFIZ&city=kozhikode').expect(200);
+    expect(found.body.map((s: { displayName: string }) => s.displayName)).toContain('Hafiz Yusuf');
+
+    // The hafiz signs in with their phone and already has a store.
+    const hafiz = await login('+919800000050');
+    expect((await api().get('/storefronts/me').set(auth(hafiz)).expect(200)).body.slug).toBe('hafiz-yusuf');
+
+    const stores = await api().get('/admin/storefronts').set(auth(admin)).expect(200);
+    const storeId = stores.body.find((x: { slug: string }) => x.slug === 'hafiz-yusuf').id;
+
+    // Admin-added products go live straight away.
+    const p = await api()
+      .post(`/admin/storefronts/${storeId}/listings`)
+      .set(auth(admin))
+      .send({ type: 'PHYSICAL', title: 'Tajweed Quran (Arabic)', pricePaise: 89_900, stock: 25 })
+      .expect(201);
+    expect(p.body.status).toBe('LIVE');
+
+    // The seller adds a product too; it waits for review.
+    const own = await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'DIGITAL', title: 'Recorded tajweed course', pricePaise: 49_900 })
+      .expect(201);
+    expect(own.body.status).toBe('PENDING_REVIEW');
+    const mine = await api().get('/listings/mine').set(auth(hafiz)).expect(200);
+    expect(mine.body).toHaveLength(2);
+
+    // The shop shows only live products from approved stores.
+    const shop = await api().get('/listings').expect(200);
+    const titles = shop.body.map((l: { title: string }) => l.title);
+    expect(titles).toContain('Tajweed Quran (Arabic)');
+    expect(titles).not.toContain('Recorded tajweed course');
+    expect(titles).not.toContain('Quran khwani at home'); // services are booked, not sold in the shop
+    const searched = await api().get('/listings?q=tajweed&store=hafiz-yusuf').expect(200);
+    expect(searched.body).toHaveLength(1);
+    expect(searched.body[0].store.slug).toBe('hafiz-yusuf');
+  });
+
+  it('returns the five daily prayers and a monthly timetable', async () => {
+    const r = await api().get('/prayer/times?lat=17.385&lng=78.4867&date=2027-02-10&school=HANAFI').expect(200);
+    expect(r.body.prayers.map((p: { name: string }) => p.name)).toEqual(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
+    expect(r.body.sunrise).toMatch(/^\d{2}:\d{2}$/);
+    const m = await api().get('/prayer/month?lat=17.385&lng=78.4867&month=2027-02&school=HANAFI').expect(200);
+    expect(m.body.days).toHaveLength(28);
+    expect(Object.keys(m.body.days[0])).toEqual(['date', 'hijri', 'sunrise', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha']);
+    await api().get('/prayer/month?lat=17.385&lng=78.4867&month=2027-13').expect(400);
+  });
+
   it('creates a user only after a successful OTP', async () => {
     const db = drizzle(pool);
     const rows = await db.select().from(users);
-    expect(rows.length).toBe(4);
+    expect(rows.length).toBe(5);
   });
 });

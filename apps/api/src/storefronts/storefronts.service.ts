@@ -1,12 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { PG, badRequest, conflict, notFound, pgCode } from '../common/errors';
+import { PG, conflict, notFound, pgCode } from '../common/errors';
+import { validateSlug } from './slug';
 import { DB, Database } from '../db/db.module';
 import { follows, listings, scholars, storefronts } from '../db/schema';
 import { ScholarsService } from '../scholars/scholars.service';
 
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const RESERVED = new Set(['admin', 'api', 'zakat', 'login', 'settings', 'divinifyy', 'support']);
 
 export interface StorefrontInput {
   slug: string;
@@ -23,10 +22,7 @@ export class StorefrontsService {
   ) {}
 
   static validateSlug(slug: string) {
-    if (slug.length < 3 || slug.length > 60 || !SLUG_RE.test(slug)) {
-      throw badRequest('Store address must be 3-60 lowercase letters, numbers and single hyphens');
-    }
-    if (RESERVED.has(slug)) throw badRequest('That store address is reserved');
+    validateSlug(slug);
   }
 
   /** Only approved scholars can open a store, one store each. */
@@ -102,6 +98,14 @@ export class StorefrontsService {
       },
       listings: live,
     };
+  }
+
+  async listAll() {
+    return this.db
+      .select({ id: storefronts.id, slug: storefronts.slug, name: storefronts.name, plan: storefronts.plan, scholar: scholars.displayName })
+      .from(storefronts)
+      .innerJoin(scholars, eq(scholars.id, storefronts.scholarId))
+      .orderBy(storefronts.name);
   }
 
   async follow(userId: string, slug: string) {

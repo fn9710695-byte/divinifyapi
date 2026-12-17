@@ -2,7 +2,8 @@ import { Body, Controller, Get, Headers, HttpCode, Injectable, Module, Param, Pa
 import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'crypto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { DONATION_FUNDS, Fund } from '@divinifyy/shared';
+import { DONATION_FUNDS, FAITHS, Faith, SCHOLAR_ROLES, SCHOOLS, School, ScholarRole, Fund } from '@divinifyy/shared';
+import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
@@ -11,7 +12,12 @@ import {
   IsOptional,
   IsString,
   Length,
+  Matches,
+  ValidateNested,
 } from 'class-validator';
+import { CreateListingDto } from '../listings/listings.module';
+import { StorefrontsModule } from '../storefronts/storefronts.module';
+import { StorefrontsService } from '../storefronts/storefronts.service';
 import { BookingsModule } from '../bookings/bookings.module';
 import { BookingsService, DISPUTE_WINDOW_HOURS } from '../bookings/bookings.service';
 import { AuthUser, CurrentUser, Public, Roles } from '../common/auth';
@@ -28,6 +34,28 @@ import { ScholarsService } from '../scholars/scholars.service';
 class ScholarDecisionDto {
   @IsIn(['APPROVE', 'REJECT', 'SUSPEND']) decision: 'APPROVE' | 'REJECT' | 'SUSPEND';
   @IsOptional() @IsBoolean() policeVerified?: boolean;
+}
+
+class NewStoreDto {
+  @IsString() @Length(3, 60) slug: string;
+  @IsString() @Length(2, 120) name: string;
+  @IsOptional() @IsString() @Length(0, 160) tagline?: string;
+}
+
+/** Add a hafiz, imam or other scholar directly, already verified. */
+class AdminCreateScholarDto {
+  @Matches(/^\+[1-9]\d{7,14}$/) phone: string;
+  @IsString() @Length(2, 120) displayName: string;
+  @IsIn(FAITHS) faith: Faith = 'ISLAM';
+  @IsOptional() @IsIn(SCHOOLS) school?: School;
+  @IsArray() @ArrayNotEmpty() @IsIn(SCHOLAR_ROLES, { each: true }) roles: ScholarRole[];
+  @IsIn(['FEMALE', 'MALE']) gender: 'FEMALE' | 'MALE';
+  @IsArray() @ArrayNotEmpty() @IsString({ each: true }) languages: string[];
+  @IsString() @Length(2, 80) city: string;
+  @IsOptional() @IsBoolean() homeVisitsAllowed?: boolean;
+  @IsOptional() @IsBoolean() policeVerified?: boolean;
+  @IsOptional() @IsString() @Length(0, 2000) bio?: string;
+  @IsOptional() @ValidateNested() @Type(() => NewStoreDto) store?: NewStoreDto;
 }
 
 class ListingReviewDto {
@@ -104,7 +132,27 @@ export class AdminController {
     private readonly orders: OrdersService,
     private readonly giving: GivingService,
     private readonly jobs: JobsService,
+    private readonly stores: StorefrontsService,
   ) {}
+
+  @Roles('ADMIN')
+  @Post('scholars')
+  createScholar(@Body() dto: AdminCreateScholarDto) {
+    return this.scholars.createByAdmin(dto);
+  }
+
+  @Roles('ADMIN')
+  @Get('storefronts')
+  storefronts() {
+    return this.stores.listAll();
+  }
+
+  /** Add a product or service to any store; it goes live immediately. */
+  @Roles('ADMIN')
+  @Post('storefronts/:id/listings')
+  addListing(@Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateListingDto) {
+    return this.listings.createForStore(id, dto);
+  }
 
   @Roles('ADMIN')
   @Get('scholars')
@@ -159,7 +207,7 @@ export class AdminController {
 }
 
 @Module({
-  imports: [ScholarsModule, ListingsModule, BookingsModule, OrdersModule, GivingModule],
+  imports: [ScholarsModule, StorefrontsModule, ListingsModule, BookingsModule, OrdersModule, GivingModule],
   controllers: [AdminController, JobsController],
   providers: [JobsService],
 })

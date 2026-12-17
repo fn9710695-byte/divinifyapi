@@ -16,6 +16,15 @@ class TimesQuery {
   @IsOptional() @IsIn(SCHOOLS) school?: School;
 }
 
+class MonthQuery {
+  @Type(() => Number) @IsLatitude() lat: number;
+  @Type(() => Number) @IsLongitude() lng: number;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month: string;
+  @IsOptional() @IsString() tz: string = 'Asia/Kolkata';
+  @IsOptional() @IsIn(PRAYER_METHODS) method: PrayerMethod = 'KARACHI';
+  @IsOptional() @IsIn(SCHOOLS) school?: School;
+}
+
 class QiblaQuery {
   @Type(() => Number) @IsLatitude() lat: number;
   @Type(() => Number) @IsLongitude() lng: number;
@@ -35,6 +44,20 @@ export class PrayerController {
       latitude: q.lat,
       longitude: q.lng,
       date: q.date ?? today,
+      timeZone: q.tz,
+      method: q.method,
+      school: q.school,
+    });
+  }
+
+  @Public()
+  @Get('month')
+  @Header('Cache-Control', 'public, max-age=86400, s-maxage=604800')
+  month(@Query() q: MonthQuery) {
+    return this.prayer.month({
+      latitude: q.lat,
+      longitude: q.lng,
+      month: q.month,
       timeZone: q.tz,
       method: q.method,
       school: q.school,

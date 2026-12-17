@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { LISTING_TYPES, ListingType } from '@divinifyy/shared';
 import { IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max, Min } from 'class-validator';
@@ -6,13 +6,20 @@ import { AuthUser, CurrentUser, Public } from '../common/auth';
 import { StorefrontsModule } from '../storefronts/storefronts.module';
 import { ListingsService } from './listings.service';
 
-class CreateListingDto {
+export class CreateListingDto {
   @IsIn(LISTING_TYPES) type: ListingType;
   @IsString() @Length(3, 140) title: string;
   @IsOptional() @IsString() @Length(0, 5000) description?: string;
   @IsInt() @IsPositive() pricePaise: number;
   @IsOptional() @IsInt() @Min(5) @Max(24 * 60) durationMinutes?: number;
   @IsOptional() @IsInt() @Min(0) stock?: number;
+}
+
+class CatalogueQuery {
+  /** Comma-separated listing types; defaults to products. */
+  @IsOptional() @IsString() types?: string;
+  @IsOptional() @IsString() @Length(1, 80) q?: string;
+  @IsOptional() @IsString() store?: string;
 }
 
 class UpdateListingDto {
@@ -32,6 +39,22 @@ export class ListingsController {
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateListingDto) {
     return this.listings.create(user.id, dto);
+  }
+
+  @Public()
+  @Get()
+  catalogue(@Query() q: CatalogueQuery) {
+    const types = q.types
+      ?.split(',')
+      .map((t) => t.trim().toUpperCase())
+      .filter((t): t is ListingType => (LISTING_TYPES as readonly string[]).includes(t));
+    return this.listings.catalogue({ types, search: q.q, store: q.store });
+  }
+
+  @ApiBearerAuth()
+  @Get('mine')
+  mine(@CurrentUser() user: AuthUser) {
+    return this.listings.mine(user.id);
   }
 
   @ApiBearerAuth()
