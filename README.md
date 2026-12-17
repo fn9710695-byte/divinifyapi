@@ -30,7 +30,8 @@ pnpm --filter @divinifyy/shared build
 pnpm --filter @divinifyy/api build
 pnpm db:migrate
 pnpm db:seed                     # admin, Shariah board member, an imam with a storefront, causes
-pnpm --filter @divinifyy/api dev # http://localhost:4000, API docs at /docs
+pnpm --filter @divinifyy/api dev # http://localhost:4000/api, API docs at /api/docs
+echo "NEXT_PUBLIC_API_URL=http://localhost:4000/api" > apps/web/.env.local
 pnpm --filter @divinifyy/web dev # http://localhost:3000
 pnpm --filter @divinifyy/customer dev
 ```
@@ -42,6 +43,49 @@ issues fake checkout orders, and `POST /payments/dev/capture` marks one paid.
 Seeded logins (request an OTP for these numbers): admin `+910000000001`,
 Shariah board `+910000000002`, imam `+910000000003`. The seeded storefront is
 at `http://localhost:3000/s/mufti-ahmed-hyderabad`.
+
+## Deploy to Vercel (one project)
+
+`vercel.json` uses Vercel Services to deploy the website and the API as a
+single project on one domain: the website at `/` and the API at `/api`
+(docs at `/api/docs`). The website reaches the API privately through a
+service binding.
+
+1. **Database.** Create a Postgres database, for example Neon from the Vercel
+   Marketplace (Storage tab). Choose a region in India (Mumbai) if offered.
+2. **Import the repo** in Vercel and pick the option to group the apps into a
+   single project with **Services**. Keep Root Directory as `./`. In
+   Settings > Build and Deployment, the framework must be **Services**.
+3. **Environment variables** (Settings > Environment Variables):
+
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Your Postgres connection string (pooled, with `sslmode=require`) |
+   | `JWT_SECRET` | A long random string (at least 32 characters) |
+   | `OTP_DEV_MODE` | `true` while testing (codes come back in the response); `false` once MSG91 is set up |
+   | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test keys, then live keys |
+   | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Needed when `OTP_DEV_MODE` is `false` |
+   | `APP_ENV` | Leave empty until the real launch, then `production` |
+
+   Don't set `NEXT_PUBLIC_API_URL` or `API_PREFIX` on Vercel; the defaults
+   (`/api`) are right.
+4. **Run the migrations once** from your machine against that database:
+
+   ```bash
+   DATABASE_URL="postgres://..." pnpm --filter @divinifyy/api db:migrate:src
+   DATABASE_URL="postgres://..." pnpm db:seed    # optional sample data
+   ```
+
+5. **Deploy.** Check `https://<your-domain>/api/health` returns `{"status":"ok"}`.
+6. **Razorpay webhook:** point it at `https://<your-domain>/api/payments/webhooks/razorpay`
+   with the events `payment.captured`, `order.paid` and `payment.failed`.
+7. **Scheduled jobs:** call `POST /api/admin/jobs/run` (as an admin) every
+   15 minutes, for example from a Vercel Cron job or an external scheduler.
+
+Without Razorpay keys the API runs in development payment mode (fake
+orders, and `POST /api/payments/dev/capture`). That is fine for a private
+preview, but set real keys before sharing the site: `APP_ENV=production`
+refuses to start without them.
 
 ## Tests
 

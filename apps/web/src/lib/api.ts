@@ -1,4 +1,19 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+/**
+ * Where to reach the API.
+ * - In the browser: NEXT_PUBLIC_API_URL, or "/api" on the same domain (Vercel).
+ * - On the server: the private Vercel service binding (API_INTERNAL_URL) when
+ *   present, otherwise the public URL. Server code needs an absolute URL.
+ */
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api';
+
+function serverBase(): string {
+  if (process.env.API_INTERNAL_URL) {
+    return `${process.env.API_INTERNAL_URL.replace(/\/$/, '')}/api`;
+  }
+  if (API_URL.startsWith('http')) return API_URL;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}${API_URL}`;
+  return `http://localhost:4000${API_URL}`;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -12,7 +27,7 @@ export class ApiError extends Error {
 /** Server-side fetch helper with a revalidation window for cacheable pages. */
 export async function api<T>(path: string, init?: RequestInit & { revalidate?: number }): Promise<T> {
   const { revalidate, ...rest } = init ?? {};
-  const res = await fetch(`${API_URL}${path}`, {
+  const res = await fetch(`${serverBase()}${path}`, {
     ...rest,
     headers: { 'content-type': 'application/json', ...(rest.headers ?? {}) },
     next: revalidate !== undefined ? { revalidate } : undefined,

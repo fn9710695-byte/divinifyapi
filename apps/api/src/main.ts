@@ -7,7 +7,7 @@ async function main() {
   createApp(app);
   const port = Number(process.env.PORT ?? 4000);
   await app.listen(port);
-  console.log(`Divinifyy API listening on :${port} (docs at /docs)`);
+  console.log(`Divinifyy API listening on :${port} (docs at /api/docs)`);
 }
 
 main();

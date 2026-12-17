@@ -2,7 +2,7 @@
  * Minimal API client for the scholar app. Point API_URL at your machine's
  * LAN address when testing on a phone (localhost is the phone itself).
  */
-export const API_URL = 'http://localhost:4000';
+export const API_URL = 'http://localhost:4000/api';
 
 let token: string | null = null;
 export const setToken = (t: string | null) => {

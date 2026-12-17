@@ -122,7 +122,9 @@ export class PaymentsService {
 
   /** Dev mode only: mark a checkout as paid without Razorpay. */
   async devCapture(providerOrderId: string) {
-    if (!this.razorpay.devMode) throw forbidden('Only available without Razorpay keys');
+    if (!this.razorpay.devMode || this.config.get('APP_ENV') === 'production') {
+      throw forbidden('Only available in development without Razorpay keys');
+    }
     const [p] = await this.db.select().from(payments).where(eq(payments.providerOrderId, providerOrderId));
     if (!p) throw badRequest('Unknown order');
     await this.db.transaction((tx) =>
