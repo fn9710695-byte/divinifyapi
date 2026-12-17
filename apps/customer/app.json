@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "name": "Divinifyy",
+    "slug": "divinifyy-customer",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "com.divinifyy.customer", "supportsTablet": false },
+    "android": { "package": "com.divinifyy.customer" },
+    "extra": { "apiUrl": "http://localhost:4000" }
+  }
+}

@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: divinifyy
+          POSTGRES_PASSWORD: divinifyy
+          POSTGRES_DB: divinifyy_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U divinifyy"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @divinifyy/shared build
+      - name: Typecheck
+        run: pnpm -r typecheck
+      - name: Unit tests
+        run: pnpm --filter @divinifyy/shared test && pnpm --filter @divinifyy/api test
+      - name: End-to-end tests (real Postgres)
+        run: pnpm --filter @divinifyy/api test:e2e
+        env:
+          TEST_DATABASE_URL: postgresql://divinifyy:divinifyy@localhost:5432/divinifyy_test
+      - name: Build web
+        run: pnpm --filter @divinifyy/web build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

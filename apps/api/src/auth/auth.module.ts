@@ -1,0 +1,40 @@
+import { Global, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtModule } from '@nestjs/jwt';
+import { AuthGuard } from '../common/auth';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { DevSmsSender, Msg91SmsSender, SMS_SENDER } from './sms';
+
+@Global()
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'),
+        signOptions: { expiresIn: config.get<string>('JWT_EXPIRES_IN', '15m') as never },
+      }),
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [
+    AuthService,
+    { provide: APP_GUARD, useClass: AuthGuard },
+    {
+      provide: SMS_SENDER,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) =>
+        config.get('OTP_DEV_MODE') === 'true'
+          ? new DevSmsSender()
+          : new Msg91SmsSender(
+              config.getOrThrow('MSG91_AUTH_KEY'),
+              config.getOrThrow('MSG91_OTP_TEMPLATE_ID'),
+            ),
+    },
+  ],
+  exports: [AuthService],
+})
+export class AuthModule {}

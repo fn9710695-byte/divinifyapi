@@ -1,0 +1,108 @@
+# Divinifyy
+
+A multi-faith services marketplace, starting with the Islamic offering:
+verified imams and scholars run their own storefronts, families book
+services and buy products, Zakat and other giving stay in separate funds,
+and everyone gets accurate prayer times.
+
+This repository is the working foundation described in the architecture
+document *Divinifyy 2.0 for Muslim users — product and system architecture*.
+
+## What's in the box
+
+| Path | What it is |
+| --- | --- |
+| `apps/api` | NestJS API: auth, scholars, storefronts, listings, bookings, orders, payments, ledger, giving, prayer times, admin |
+| `apps/web` | Next.js website: prayer times, scholar search, public storefronts (`/s/<slug>`), Zakat calculator |
+| `apps/customer` | Expo (React Native) customer app skeleton: prayer times, scholars, OTP sign-in |
+| `apps/scholar` | Expo scholar app skeleton: bookings with accept, en route, start and finish codes |
+| `packages/shared` | Types and rules shared everywhere: booking state machine, money helpers, Zakat calculator, seller plans and commission |
+
+## Quick start
+
+Requirements: Node 22, pnpm 10, Docker.
+
+```bash
+pnpm install
+pnpm db:up                       # Postgres and Redis in Docker
+cp .env.example apps/api/.env    # then edit values
+pnpm --filter @divinifyy/shared build
+pnpm --filter @divinifyy/api build
+pnpm db:migrate
+pnpm db:seed                     # admin, Shariah board member, an imam with a storefront, causes
+pnpm --filter @divinifyy/api dev # http://localhost:4000, API docs at /docs
+pnpm --filter @divinifyy/web dev # http://localhost:3000
+pnpm --filter @divinifyy/customer dev
+```
+
+With `OTP_DEV_MODE=true` the login code is returned in the API response and
+logged, so no SMS provider is needed locally. Without Razorpay keys the API
+issues fake checkout orders, and `POST /payments/dev/capture` marks one paid.
+
+Seeded logins (request an OTP for these numbers): admin `+910000000001`,
+Shariah board `+910000000002`, imam `+910000000003`. The seeded storefront is
+at `http://localhost:3000/s/mufti-ahmed-hyderabad`.
+
+## Tests
+
+```bash
+pnpm --filter @divinifyy/shared test   # state machine, Zakat, commission
+pnpm --filter @divinifyy/api test      # signatures, ledger rules, cart split, prayer times
+pnpm --filter @divinifyy/api test:e2e  # full flows against a real Postgres (wipes divinifyy_test)
+pnpm -r typecheck
+```
+
+CI runs all of these on every push and pull request.
+
+## Design decisions that matter
+
+- **Money is a double-entry ledger.** Amounts are whole paise. Every payment,
+  settlement and refund is a balanced journal entry. The database itself
+  rejects unbalanced entries, entries that mix funds, and any edit or delete
+  of ledger rows (`apps/api/drizzle/0001_ledger_rules.sql`).
+- **Zakat never mixes.** Each fund (Zakat, Sadaqah, Fitrah, Qurbani, Lillah,
+  operating) has its own accounts. Donations carry no commission. Causes and
+  the funds they may receive are approved by users with the `SHARIAH_BOARD` role.
+- **Money is held until the service is delivered.** Bookings are paid
+  up front, held in `CUSTOMER_FUNDS_HELD`, and split between the scholar and
+  platform commission only after completion and a 48-hour dispute window.
+  No-shows and cancellations of paid bookings are refunded in full.
+- **One booking state machine** (`packages/shared/src/booking-state.ts`) used
+  by the API and apps. Every change is recorded in `booking_events`.
+- **No double booking.** A Postgres exclusion constraint stops overlapping
+  live bookings for the same scholar; unpaid bookings release their slot
+  after 10 minutes.
+- **Start and end codes.** Only the customer sees them; the scholar enters
+  them to start and finish a visit, which proves the visit happened.
+- **Marketplace, not inventory.** Each scholar has a storefront. A cart with
+  items from several stores becomes one payment and one sub-order per seller,
+  with commission from each seller's plan recorded at purchase time.
+- **Neutral across schools.** Users and scholars choose their own school;
+  search and Asr prayer time follow it.
+- **Webhooks are verified and idempotent.** Razorpay signatures are checked
+  in constant time and each event id is applied once.
+
+## Not built yet
+
+These are in the architecture document but outside this first foundation:
+
+- Refresh tokens and session revocation (access tokens only, 15 minutes)
+- Re-matching when a scholar declines, and automatic refunds if nobody accepts
+- Live consultations (chat, audio, video) and per-minute wallet billing
+- Ask-a-scholar Q&A, classes, Qurbani, janazah dispatch, mosque partner console
+- Notifications (push, WhatsApp, SMS) and Ramadan alert scheduling
+- Moon-sighting overrides for Hijri dates; a daily gold and silver rate feed
+- KYC provider integration and document upload to an encrypted bucket
+- Search service (OpenSearch), AI guide, analytics warehouse
+- Payouts through Razorpay Route and daily reconciliation
+- Infrastructure as code (Terraform) and deployment manifests
+
+## Before production
+
+- Have a lawyer and chartered accountant review GST, TCS and TDS duties as an
+  e-commerce operator, 80G receipts, FCRA rules for foreign donors, and
+  DPDP Act compliance.
+- Have the Shariah advisory board approve the Zakat rules in
+  `packages/shared/src/zakat.ts` and set `ZAKAT_RULES_VERSION`.
+- Register SMS templates under India's DLT rules.
+- Turn `OTP_DEV_MODE` off (the API refuses to start in production with it on).

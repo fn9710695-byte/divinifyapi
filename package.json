@@ -1,0 +1,28 @@
+{
+  "name": "divinifyy",
+  "private": true,
+  "description": "Divinifyy — multi-faith services marketplace (Islamic offering first)",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "db:up": "docker compose up -d postgres redis",
+    "db:migrate": "pnpm --filter @divinifyy/api db:migrate",
+    "db:seed": "pnpm --filter @divinifyy/api db:seed"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.0",
+    "typescript": "^5.7.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

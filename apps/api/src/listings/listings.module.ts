@@ -1,0 +1,60 @@
+import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { LISTING_TYPES, ListingType } from '@divinifyy/shared';
+import { IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max, Min } from 'class-validator';
+import { AuthUser, CurrentUser, Public } from '../common/auth';
+import { StorefrontsModule } from '../storefronts/storefronts.module';
+import { ListingsService } from './listings.service';
+
+class CreateListingDto {
+  @IsIn(LISTING_TYPES) type: ListingType;
+  @IsString() @Length(3, 140) title: string;
+  @IsOptional() @IsString() @Length(0, 5000) description?: string;
+  @IsInt() @IsPositive() pricePaise: number;
+  @IsOptional() @IsInt() @Min(5) @Max(24 * 60) durationMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) stock?: number;
+}
+
+class UpdateListingDto {
+  @IsOptional() @IsString() @Length(3, 140) title?: string;
+  @IsOptional() @IsString() @Length(0, 5000) description?: string;
+  @IsOptional() @IsInt() @IsPositive() pricePaise?: number;
+  @IsOptional() @IsInt() @Min(5) @Max(24 * 60) durationMinutes?: number;
+  @IsOptional() @IsInt() @Min(0) stock?: number;
+}
+
+@ApiTags('listings')
+@Controller('listings')
+export class ListingsController {
+  constructor(private readonly listings: ListingsService) {}
+
+  @ApiBearerAuth()
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateListingDto) {
+    return this.listings.create(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Patch(':id')
+  update(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateListingDto,
+  ) {
+    return this.listings.update(user.id, id, dto);
+  }
+
+  @Public()
+  @Get(':id')
+  get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.listings.publicGet(id);
+  }
+}
+
+@Module({
+  imports: [StorefrontsModule],
+  controllers: [ListingsController],
+  providers: [ListingsService],
+  exports: [ListingsService],
+})
+export class ListingsModule {}
