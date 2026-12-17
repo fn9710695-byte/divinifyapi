@@ -12,6 +12,9 @@ function serverBase(): string {
   }
   if (API_URL.startsWith('http')) return API_URL;
   if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}${API_URL}`;
+  // Netlify: the deploy's own URL (previews included), then the site URL.
+  const netlify = process.env.DEPLOY_PRIME_URL ?? process.env.URL;
+  if (netlify) return `${netlify.replace(/\/$/, '')}${API_URL}`;
   return `http://localhost:4000${API_URL}`;
 }
 

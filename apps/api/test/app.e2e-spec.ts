@@ -227,7 +227,8 @@ describe('Divinifyy API', () => {
 
     // Pretend the dispute window has passed, then run the jobs.
     await pool.query(`UPDATE bookings SET updated_at = now() - interval '3 days' WHERE id = $1`, [bookingId]);
-    const jobs = await api().post('/admin/jobs/run').set(auth(admin)).expect(200);
+    await api().post('/jobs/run').set('authorization', 'Bearer wrong').expect(401);
+    const jobs = await api().post('/jobs/run').set('authorization', 'Bearer jobs_test_secret').expect(200);
     expect(jobs.body.settledBookings).toBe(1);
 
     const balances = await pool.query(`

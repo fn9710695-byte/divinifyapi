@@ -1,0 +1,37 @@
+# Netlify configuration for Divinifyy: one site with the Next.js website at /
+# and the NestJS API (as a Netlify Function) at /api.
+#
+# In the Netlify UI: Base directory = (empty, repository root)
+#                    Package directory = apps/web
+# Paths below are relative to the base directory (the repository root).
+
+[build]
+  command = "pnpm --filter @divinifyy/shared build && pnpm --filter @divinifyy/api build && pnpm --filter @divinifyy/web build"
+  publish = "apps/web/.next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[functions]
+  directory = "apps/api/netlify/functions"
+  # Trace and ship node_modules as files rather than bundling: NestJS loads
+  # optional packages dynamically and Swagger serves files from swagger-ui-dist.
+  node_bundler = "nft"
+  included_files = ["apps/api/dist/**", "apps/api/drizzle/**"]
+
+# The API keeps its /api prefix; this is a rewrite (200), not a redirect.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api"
+  to = "/.netlify/functions/api"
+  status = 200
+  force = true
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

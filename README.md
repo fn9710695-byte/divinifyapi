@@ -66,6 +66,7 @@ service binding.
    | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test keys, then live keys |
    | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Needed when `OTP_DEV_MODE` is `false` |
    | `APP_ENV` | Leave empty until the real launch, then `production` |
+   | `JOBS_SECRET` | Any random string; lets a scheduler call `POST /api/jobs/run` |
 
    Don't set `NEXT_PUBLIC_API_URL` or `API_PREFIX` on Vercel; the defaults
    (`/api`) are right.
@@ -79,13 +80,30 @@ service binding.
 5. **Deploy.** Check `https://<your-domain>/api/health` returns `{"status":"ok"}`.
 6. **Razorpay webhook:** point it at `https://<your-domain>/api/payments/webhooks/razorpay`
    with the events `payment.captured`, `order.paid` and `payment.failed`.
-7. **Scheduled jobs:** call `POST /api/admin/jobs/run` (as an admin) every
-   15 minutes, for example from a Vercel Cron job or an external scheduler.
+7. **Scheduled jobs:** every 15 minutes, call `POST /api/jobs/run` with the
+   header `Authorization: Bearer <JOBS_SECRET>`, from Vercel Cron (set
+   `CRON_SECRET` to the same value) or any external scheduler.
 
 Without Razorpay keys the API runs in development payment mode (fake
 orders, and `POST /api/payments/dev/capture`). That is fine for a private
 preview, but set real keys before sharing the site: `APP_ENV=production`
 refuses to start without them.
+
+## Deploy to Netlify (one site)
+
+`apps/web/netlify.toml` deploys the website with Netlify's Next.js runtime and
+the API as a Netlify Function (`apps/api/netlify/functions/api.ts`) at `/api`.
+A scheduled function (`jobs.ts`) runs the jobs every 15 minutes.
+
+1. In Netlify: **Add new project > Import from Git**, pick this repository.
+2. When it asks which project in the monorepo, choose **apps/web**. Leave
+   **Base directory** empty (repository root) and set **Package directory**
+   to `apps/web`. The build command and publish directory come from
+   `apps/web/netlify.toml`, so leave those fields as detected.
+3. Add environment variables: `DATABASE_URL`, `JWT_SECRET`, `OTP_DEV_MODE=true`,
+   `JOBS_SECRET` (and Razorpay keys later). Leave `APP_ENV` empty.
+4. Run the migrations once from your machine (same commands as for Vercel).
+5. Deploy, then check `https://<site>.netlify.app/api/health`.
 
 ## Tests
 
