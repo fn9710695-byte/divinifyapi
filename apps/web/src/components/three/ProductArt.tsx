@@ -4,6 +4,7 @@ import { OrbitControls, PerspectiveCamera, View } from '@react-three/drei';
 import { useEffect, useState } from 'react';
 import type { ArtKey } from '@divinifyy/shared';
 import { ProductModel } from './ProductModel';
+import { variantFor } from './variant';
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(false);
@@ -30,24 +31,24 @@ export function Lights() {
 }
 
 /** A small rotating 3D model in the page flow, e.g. on a product card. */
-export function ProductArt({ art, className = 'product-art' }: { art: ArtKey; className?: string }) {
+export function ProductArt({ art, className = 'product-art', title }: { art: ArtKey; className?: string; title?: string }) {
   const reduced = useReducedMotion();
   return (
     <View className={className}>
       <PerspectiveCamera makeDefault position={[0, 0, 4.4]} fov={40} />
       <Lights />
-      <ProductModel art={art} spin={reduced ? 0 : 0.4} />
+      <ProductModel art={art} spin={reduced ? 0 : 0.4} variant={title ? variantFor(title) : undefined} />
     </View>
   );
 }
 
 /** A larger model the shopper can rotate and zoom. */
-export function ProductViewer({ art }: { art: ArtKey }) {
+export function ProductViewer({ art, title }: { art: ArtKey; title?: string }) {
   return (
     <View className="product-viewer">
       <PerspectiveCamera makeDefault position={[0, 0.3, 4.6]} fov={40} />
       <Lights />
-      <ProductModel art={art} spin={0.15} />
+      <ProductModel art={art} spin={0.15} variant={title ? variantFor(title) : undefined} />
       <OrbitControls enablePan={false} minDistance={2.6} maxDistance={7} />
     </View>
   );

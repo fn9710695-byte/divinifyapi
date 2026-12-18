@@ -45,7 +45,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       </p>
       <div className="product-page">
         <div className="viewer-wrap">
-          <ProductViewer art={artFor(p.category, p.type)} />
+          <ProductViewer art={artFor(p.category, p.type)} title={p.title} />
           <p className="muted" style={{ textAlign: 'center', fontSize: 13, margin: '0 0 12px' }}>
             Drag to turn · scroll or pinch to zoom · 3D illustration
           </p>

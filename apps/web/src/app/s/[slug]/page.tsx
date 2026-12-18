@@ -54,7 +54,7 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
           {store.listings.map((l) => (
             <Link key={l.id} href={`/shop/${l.id}`} className="card product tilt">
               <div className="art-wrap">
-                <ProductArt art={artFor(l.category, l.type)} />
+                <ProductArt art={artFor(l.category, l.type)} title={l.title} />
               </div>
               <div className="body">
                 <span className="badge">{TYPE_LABELS[l.type]}</span>

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PRODUCT_CATEGORIES, artFor, categoryLabel, formatINR } from '@divinifyy/shared';
 import { AddToCartButton } from '@/components/AddToCartButton';
+import { ArtTags } from '@/components/ArtTags';
 import { ProductArt } from '@/components/three/ProductArt';
 import { ProductListing, api } from '@/lib/api';
 
@@ -57,7 +58,8 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ q
           {products.map((p) => (
             <div key={p.id} className="card product tilt">
               <Link href={`/shop/${p.id}`} className="art-wrap" aria-label={p.title}>
-                <ProductArt art={artFor(p.category, p.type)} />
+                <ProductArt art={artFor(p.category, p.type)} title={p.title} />
+                <ArtTags pricePaise={p.pricePaise} stock={p.stock} type={p.type} category={p.category} title={`${p.title} ${p.description ?? ''}`} />
               </Link>
               <div className="body">
                 <span className="badge">{categoryLabel(p.category)}</span>

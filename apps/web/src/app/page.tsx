@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PRODUCT_CATEGORIES, formatINR, scheduleText, artFor } from '@divinifyy/shared';
+import { ArtTags } from '@/components/ArtTags';
 import { MasjidCard } from '@/components/MasjidCard';
 import { PrayerBoard } from '@/components/PrayerBoard';
 import { MASJIDS } from '@/lib/masjids';
@@ -136,7 +137,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
               .map((p) => (
               <Link key={p.id} href={`/shop/${p.id}`} className="card product tilt">
                 <div className="art-wrap">
-                  <ProductArt art={artFor(p.category, p.type)} />
+                  <ProductArt art={artFor(p.category, p.type)} title={p.title} />
+                  <ArtTags pricePaise={p.pricePaise} stock={p.stock} type={p.type} category={p.category} title={`${p.title} ${p.description ?? ''}`} />
                 </div>
                 <div className="body">
                   <h3>{p.title}</h3>

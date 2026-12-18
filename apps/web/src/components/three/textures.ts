@@ -88,7 +88,7 @@ export function prayerMatTexture(base = '#7a1f2b', accent = '#d8b15a') {
 
 /** Book cover: deep colour, gold frame and a central star medallion (no text). */
 export function bookCoverTexture(base = '#0d4a3a', accent = '#d8b15a') {
-  return make(`cover-${base}`, 512, 704, (ctx, w, h) => {
+  return make(`cover-${base}-${accent}`, 512, 704, (ctx, w, h) => {
     ctx.fillStyle = base;
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = accent;

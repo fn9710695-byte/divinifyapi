@@ -9,6 +9,7 @@ import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { ArtKey } from '@divinifyy/shared';
+import type { Variant } from './variant';
 import {
   bookCoverTexture,
   clockFaceTexture,
@@ -26,8 +27,9 @@ function lathe(points: [number, number][], segments = 48) {
   return new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments);
 }
 
-function Book({ open = false }: { open?: boolean }) {
-  const cover = bookCoverTexture();
+function Book({ open = false, v }: { open?: boolean; v?: Variant }) {
+  const coverColour = v?.primary ?? EMERALD;
+  const cover = bookCoverTexture(coverColour, v?.secondary);
   if (open) {
     return (
       <group rotation={[-0.5, 0, 0]}>
@@ -65,7 +67,7 @@ function Book({ open = false }: { open?: boolean }) {
           <boxGeometry args={[1.26, 1.7, 0.05]} />
           <meshStandardMaterial
             map={z > 0 ? cover : undefined}
-            color={z > 0 ? '#ffffff' : EMERALD}
+            color={z > 0 ? '#ffffff' : coverColour}
             roughness={0.55}
             metalness={0.1}
           />
@@ -73,7 +75,7 @@ function Book({ open = false }: { open?: boolean }) {
       ))}
       <mesh position={[-0.63, 0, 0]}>
         <boxGeometry args={[0.06, 1.7, 0.45]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.5} />
+        <meshStandardMaterial color={coverColour} roughness={0.5} />
       </mesh>
       {/* gilt page edges */}
       <mesh position={[0.62, 0, 0]}>
@@ -102,8 +104,8 @@ function Rehal() {
   );
 }
 
-function Mat() {
-  const tex = prayerMatTexture();
+function Mat({ v }: { v?: Variant }) {
+  const tex = prayerMatTexture(v?.primary, v?.secondary);
   const geo = useMemo(() => {
     // a gently rolled end at the top
     const g = new THREE.PlaneGeometry(1.4, 2.6, 1, 40);
@@ -120,13 +122,13 @@ function Mat() {
     return g;
   }, []);
   return (
-    <mesh geometry={geo} rotation={[-1.05, 0, 0.35]}>
+    <mesh geometry={geo} rotation={[-1.05, 0, 0.35]} scale={v?.small ? 0.8 : 1}>
       <meshStandardMaterial map={tex} roughness={0.85} side={THREE.DoubleSide} />
     </mesh>
   );
 }
 
-function Tasbih({ count = 33, color = '#5b3a29' }: { count?: number; color?: string }) {
+function Tasbih({ count = 33, color = '#5b3a29', glass = false }: { count?: number; color?: string; glass?: boolean }) {
   const beads = useMemo(
     () =>
       [...Array(count)].map((_, i) => {
@@ -141,8 +143,12 @@ function Tasbih({ count = 33, color = '#5b3a29' }: { count?: number; color?: str
     <group rotation={[0.4, 0, 0]}>
       {beads.map((p, i) => (
         <mesh key={i} position={p}>
-          <sphereGeometry args={[0.095, 20, 20]} />
-          <meshStandardMaterial color={color} roughness={0.35} metalness={0.1} />
+          <sphereGeometry args={[count > 60 ? 0.06 : 0.095, 20, 20]} />
+          {glass ? (
+            <meshPhysicalMaterial color={color} transmission={0.7} roughness={0.05} thickness={0.3} ior={1.5} />
+          ) : (
+            <meshStandardMaterial color={color} roughness={0.35} metalness={0.1} />
+          )}
         </mesh>
       ))}
       {/* imam bead and tassel */}
@@ -158,16 +164,16 @@ function Tasbih({ count = 33, color = '#5b3a29' }: { count?: number; color?: str
   );
 }
 
-function Cap({ embroidered = true }: { embroidered?: boolean }) {
+function Cap({ embroidered = true, colour = '#f4f1ea' }: { embroidered?: boolean; colour?: string }) {
   return (
     <group rotation={[0.35, 0, 0]} position={[0, -0.3, 0]}>
       <mesh>
         <cylinderGeometry args={[0.95, 0.95, 0.75, 48, 1, true]} />
-        <meshStandardMaterial map={fabricTexture('#f4f1ea')} roughness={0.9} side={THREE.DoubleSide} />
+        <meshStandardMaterial map={fabricTexture(colour)} roughness={0.9} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0.375, 0]}>
         <sphereGeometry args={[0.95, 48, 16, 0, Math.PI * 2, 0, Math.PI / 6]} />
-        <meshStandardMaterial map={fabricTexture('#f4f1ea')} roughness={0.9} />
+        <meshStandardMaterial map={fabricTexture(colour)} roughness={0.9} />
       </mesh>
       {embroidered &&
         [0.15, -0.1].map((y) => (
@@ -180,11 +186,11 @@ function Cap({ embroidered = true }: { embroidered?: boolean }) {
   );
 }
 
-function Speaker() {
+function Speaker({ colour = '#1c2b27' }: { colour?: string }) {
   return (
     <group rotation={[0.1, -0.5, 0]}>
       <RoundedBox args={[1.2, 1.6, 0.6]} radius={0.12} smoothness={4}>
-        <meshStandardMaterial color="#1c2b27" roughness={0.4} metalness={0.3} />
+        <meshStandardMaterial color={colour} roughness={0.4} metalness={0.3} />
       </RoundedBox>
       <mesh position={[0, 0.2, 0.31]}>
         <circleGeometry args={[0.42, 48]} />
@@ -238,7 +244,7 @@ function Garment({ color, trim }: { color: string; trim: string }) {
   );
 }
 
-function Attar() {
+function Attar({ colour = '#c9874a' }: { colour?: string }) {
   const bottle = useMemo(
     () => lathe([[0, -0.7], [0.45, -0.7], [0.55, -0.4], [0.5, 0.1], [0.18, 0.45], [0.12, 0.6], [0, 0.6]]),
     [],
@@ -247,7 +253,7 @@ function Attar() {
   return (
     <group>
       <mesh geometry={bottle}>
-        <meshPhysicalMaterial color="#c9874a" transmission={0.6} roughness={0.08} thickness={0.6} ior={1.45} />
+        <meshPhysicalMaterial color={colour} transmission={0.6} roughness={0.08} thickness={0.6} ior={1.45} />
       </mesh>
       <mesh geometry={stopper}>
         <meshStandardMaterial {...GOLD} />
@@ -272,7 +278,7 @@ function Frame() {
   );
 }
 
-function Clock() {
+function Clock({ colour = EMERALD }: { colour?: string }) {
   const face = clockFaceTexture();
   const hands = useRef<THREE.Group>(null);
   useFrame((_, dt) => {
@@ -282,7 +288,7 @@ function Clock() {
     <group rotation={[0.15, -0.4, 0]}>
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[1, 1, 0.2, 64]} />
-        <meshStandardMaterial color={EMERALD} roughness={0.4} metalness={0.3} />
+        <meshStandardMaterial color={colour} roughness={0.4} metalness={0.3} />
       </mesh>
       <mesh position={[0, 0, 0.101]}>
         <circleGeometry args={[0.88, 64]} />
@@ -306,7 +312,7 @@ function Clock() {
   );
 }
 
-function Dates() {
+function Dates({ colour = '#5a2e1a' }: { colour?: string }) {
   const bowl = useMemo(() => lathe([[0, -0.35], [0.7, -0.35], [1.05, 0.05], [1.1, 0.25], [1.0, 0.2], [0.65, -0.25], [0, -0.25]]), []);
   const dates = useMemo(
     () =>
@@ -325,22 +331,22 @@ function Dates() {
       {dates.map(({ p, a }, i) => (
         <mesh key={i} position={p} rotation={[0, a, Math.PI / 2]} scale={[0.16, 0.3, 0.16]}>
           <sphereGeometry args={[1, 20, 20]} />
-          <meshStandardMaterial color={i % 3 === 0 ? '#3a1d12' : '#5a2e1a'} roughness={0.35} />
+          <meshStandardMaterial color={colour} roughness={0.35} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function Hamper() {
+function Hamper({ colour = EMERALD }: { colour?: string }) {
   return (
     <group rotation={[0.3, -0.6, 0]}>
       <RoundedBox args={[1.6, 1.0, 1.2]} radius={0.06}>
-        <meshStandardMaterial color={EMERALD} roughness={0.5} />
+        <meshStandardMaterial color={colour} roughness={0.5} />
       </RoundedBox>
       <mesh position={[0, 0.56, 0]}>
         <boxGeometry args={[1.7, 0.14, 1.3]} />
-        <meshStandardMaterial color="#0a3a2d" roughness={0.5} />
+        <meshStandardMaterial color={colour} roughness={0.4} />
       </mesh>
       {/* ribbon */}
       <mesh position={[0, 0.05, 0]}>
@@ -391,6 +397,63 @@ function Lantern() {
       </mesh>
       <mesh position={[0, 1.38, 0]}>
         <torusGeometry args={[0.12, 0.03, 8, 24]} />
+        <meshStandardMaterial {...GOLD} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Miswak sticks: three natural twigs with frayed ends. */
+function Miswak() {
+  return (
+    <group rotation={[0.3, 0, 0.5]}>
+      {[-0.28, 0, 0.28].map((x, i) => (
+        <group key={x} position={[x, 0, i * 0.05]} rotation={[0, 0, (i - 1) * 0.08]}>
+          <mesh>
+            <cylinderGeometry args={[0.07, 0.08, 2.2, 16]} />
+            <meshStandardMaterial color="#a8875a" roughness={0.9} />
+          </mesh>
+          <mesh position={[0, 1.14, 0]}>
+            <cylinderGeometry args={[0.085, 0.07, 0.12, 16]} />
+            <meshStandardMaterial color="#e6d6b2" roughness={1} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** A bar of soap on a small wooden dish. */
+function SoapBar({ colour = '#2c2a26' }: { colour?: string }) {
+  return (
+    <group rotation={[0.55, -0.5, 0]}>
+      <RoundedBox args={[1.9, 0.12, 1.2]} radius={0.05} position={[0, -0.3, 0]}>
+        <meshStandardMaterial color="#8a5a33" roughness={0.8} />
+      </RoundedBox>
+      <RoundedBox args={[1.4, 0.45, 0.85]} radius={0.18} smoothness={6} position={[0, 0.03, 0]}>
+        <meshStandardMaterial color={colour} roughness={0.55} />
+      </RoundedBox>
+    </group>
+  );
+}
+
+/** Digital tasbih ring counter: a finger ring with a small display. */
+function Counter() {
+  return (
+    <group rotation={[0.5, -0.4, 0]}>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.45, 0]}>
+        <torusGeometry args={[0.55, 0.1, 16, 48]} />
+        <meshStandardMaterial color="#2d2d33" roughness={0.4} metalness={0.4} />
+      </mesh>
+      <RoundedBox args={[1.2, 0.35, 0.9]} radius={0.15} smoothness={5} position={[0, 0.15, 0]}>
+        <meshStandardMaterial color="#2d2d33" roughness={0.35} metalness={0.4} />
+      </RoundedBox>
+      <mesh position={[0, 0.33, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.7, 0.4]} />
+        <meshStandardMaterial color="#9fd8b0" emissive="#3f8f5d" emissiveIntensity={0.6} />
+      </mesh>
+      <mesh position={[0.45, 0.35, 0.22]}>
+        <cylinderGeometry args={[0.08, 0.08, 0.06, 20]} />
         <meshStandardMaterial {...GOLD} />
       </mesh>
     </group>
@@ -457,9 +520,9 @@ function Mosque() {
 }
 
 /** Flat things sway so their decorated front stays in view; round things turn fully. */
-const SWAY = new Set<ArtKey>(['frame', 'clock', 'speaker', 'quran', 'mat', 'class', 'rehal', 'hamper', 'mosque']);
+const SWAY = new Set<ArtKey>(['frame', 'clock', 'speaker', 'quran', 'mat', 'class', 'rehal', 'hamper', 'mosque', 'dates']);
 
-export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number }) {
+export function ProductModel({ art, spin = 0.35, variant: v }: { art: ArtKey; spin?: number; variant?: Variant }) {
   const ref = useRef<THREE.Group>(null);
   const phase = useMemo(() => Math.random() * Math.PI * 2, []);
   useFrame(({ clock }, dt) => {
@@ -470,7 +533,7 @@ export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number 
   const model = (() => {
     switch (art) {
       case 'quran':
-        return <Book />;
+        return <Book v={v} />;
       case 'rehal':
         return (
           <group>
@@ -481,25 +544,25 @@ export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number 
           </group>
         );
       case 'mat':
-        return <Mat />;
+        return <Mat v={v} />;
       case 'tasbih':
-        return <Tasbih />;
+        return v?.shape === 'counter' ? <Counter /> : <Tasbih color={v?.primary ?? '#5b3a29'} glass={v?.glass} count={v?.count ?? 33} />;
       case 'cap':
-        return <Cap />;
+        return <Cap colour={v?.primary === '#f4f1ea' || !v ? '#f4f1ea' : v.primary} embroidered={!v || v.secondary === '#d4ae5c'} />;
       case 'speaker':
-        return <Speaker />;
+        return v?.small ? <group scale={0.7} rotation={[0, 0, 0.6]}><Speaker colour={v.primary} /></group> : <Speaker colour={v?.primary} />;
       case 'abaya':
-        return <Garment color="#1b1b22" trim="#b89656" />;
+        return <Garment color={v?.primary ?? '#1b1b22'} trim={v?.secondary ?? '#b89656'} />;
       case 'thobe':
-        return <Garment color="#f1efe8" trim="#c9a24c" />;
+        return <Garment color={v?.primary ?? '#f1efe8'} trim={v?.secondary ?? '#c9a24c'} />;
       case 'attar':
-        return <Attar />;
+        return v?.shape === 'sticks' ? <Miswak /> : v?.shape === 'bar' ? <SoapBar colour={v.primary} /> : <Attar colour={v?.primary} />;
       case 'frame':
         return <Frame />;
       case 'clock':
-        return <Clock />;
+        return v?.small ? <group scale={0.65}><Clock colour={v.primary} /></group> : <Clock colour={v?.primary} />;
       case 'dates':
-        return <Dates />;
+        return <Dates colour={v?.primary} />;
       case 'class':
         return (
           <group scale={0.9}>
@@ -512,7 +575,7 @@ export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number 
         return <Mosque />;
       case 'hamper':
       default:
-        return <Hamper />;
+        return <Hamper colour={v?.primary} />;
     }
   })();
   return <group ref={ref}>{model}</group>;
