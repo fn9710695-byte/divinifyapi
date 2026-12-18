@@ -3,16 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/embed-migrations.mjs && tsc -p tsconfig.build.json",
     "dev": "nest start --watch",
     "start": "node dist/main.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "drizzle-kit generate && node scripts/embed-migrations.mjs",
     "db:migrate": "node dist/db/migrate.js",
     "db:seed": "ts-node src/db/seed.ts",
-    "db:migrate:src": "ts-node src/db/migrate.ts",
+    "db:migrate:src": "ts-node -e \"require('./src/db/auto-setup').applyMigrations(process.env.DATABASE_URL).then(a=>console.log('Applied:', a.length ? a.join(', ') : 'nothing new'))\"",
     "db:seed:catalogue": "ts-node src/db/seed-catalogue.ts"
   },
   "dependencies": {

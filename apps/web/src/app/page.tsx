@@ -9,6 +9,7 @@ import { HeroScene } from '@/components/three/HeroScene';
 import { ProductArt } from '@/components/three/ProductArt';
 import { CITIES, cityOrDefault } from '@/lib/cities';
 import { PrayerTimesResponse, ProductListing, api } from '@/lib/api';
+import { FALLBACK_CLASSES, FALLBACK_PRODUCTS, liveOrFallback } from '@/lib/fallback';
 
 export const revalidate = 600;
 
@@ -31,12 +32,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
   const city = CITIES[key];
   const q = `lat=${city.lat}&lng=${city.lng}&method=KARACHI&school=HANAFI`;
 
-  const [today, tomorrow, products, classes] = await Promise.all([
+  const [today, tomorrow, liveProducts, liveClasses] = await Promise.all([
     safe(api<PrayerTimesResponse>(`/prayer/times?${q}&date=${istDate()}`, { revalidate: 3600 }), null),
     safe(api<PrayerTimesResponse>(`/prayer/times?${q}&date=${istDate(1)}`, { revalidate: 3600 }), null),
-    safe(api<ProductListing[]>('/listings', { revalidate: 300 }), []),
-    safe(api<ProductListing[]>('/listings?types=CLASS', { revalidate: 300 }), []),
+    safe(api<ProductListing[]>('/listings', { revalidate: 300 }), null),
+    safe(api<ProductListing[]>('/listings?types=CLASS', { revalidate: 300 }), null),
   ]);
+  const products = liveOrFallback(liveProducts, FALLBACK_PRODUCTS).items;
+  const classes = liveOrFallback(liveClasses, FALLBACK_CLASSES).items;
 
   return (
     <>

@@ -1,8 +1,11 @@
 import { NestFactory } from '@nestjs/core';
 import { createApp } from './bootstrap';
 import { AppModule } from './app.module';
+import { autoSetup } from './db/auto-setup';
 
 async function main() {
+  // Create tables and load the starter catalogue on a fresh database.
+  await autoSetup(process.env.DATABASE_URL);
   const app = await NestFactory.create(AppModule, { rawBody: true });
   createApp(app);
   const port = Number(process.env.PORT ?? 4000);

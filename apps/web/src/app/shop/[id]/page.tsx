@@ -5,10 +5,12 @@ import { SUBJECT_LABELS, artFor, categoryLabel, formatINR, scheduleText } from '
 import { AddToCartButton } from '@/components/AddToCartButton';
 import { ProductViewer } from '@/components/three/ProductArt';
 import { ApiError, ProductListing, api } from '@/lib/api';
+import { ShopItem, fallbackById } from '@/lib/fallback';
 
 export const revalidate = 60;
 
-async function load(id: string): Promise<ProductListing> {
+async function load(id: string): Promise<ShopItem> {
+  if (id.startsWith('starter-')) return fallbackById(id) ?? notFound();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   try {
     return await api<ProductListing>(`/listings/${id}`, { revalidate: 60 });
@@ -80,7 +82,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <p style={{ color: '#a35b00' }}>Only {p.stock} left</p>
           )}
 
-          {buyable && (p.stock === null || p.stock > 0) ? (
+          {p.preview ? (
+            <p className="notice">{isClass ? 'Enrolment' : 'Online ordering'} opens soon.</p>
+          ) : buyable && (p.stock === null || p.stock > 0) ? (
             <AddToCartButton
               label={isClass ? 'Enrol (first month)' : 'Add to cart'}
               line={{ listingId: p.id, title: p.title, pricePaise: p.pricePaise, storeName: p.store.name, type: p.type as 'DIGITAL' | 'PHYSICAL' | 'CLASS' }}

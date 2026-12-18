@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { CLASS_SUBJECTS, ClassSchedule, SUBJECT_LABELS, WEEKDAYS, formatINR, scheduleText } from '@divinifyy/shared';
 import { AddToCartButton } from '@/components/AddToCartButton';
 import { ProductListing, api } from '@/lib/api';
+import { FALLBACK_CLASSES, liveOrFallback } from '@/lib/fallback';
 
 export const metadata: Metadata = { title: 'Quran classes and timings' };
 export const revalidate = 120;
@@ -22,14 +23,14 @@ export default async function Classes({
   searchParams: Promise<{ subject?: string; audience?: string; mode?: string }>;
 }) {
   const { subject, audience, mode } = await searchParams;
-  let all: ClassListing[] = [];
+  let live: ProductListing[] | null = null;
   try {
-    all = (await api<ProductListing[]>('/listings?types=CLASS', { revalidate: 120 })).filter(
-      (c): c is ClassListing => !!c.classSchedule,
-    );
+    live = await api<ProductListing[]>('/listings?types=CLASS', { revalidate: 120 });
   } catch {
-    all = [];
+    live = null;
   }
+  const { items, preview } = liveOrFallback(live, FALLBACK_CLASSES);
+  const all = items.filter((c): c is ClassListing => !!c.classSchedule);
   const classes = all.filter(
     (c) =>
       (!subject || c.classSchedule.subject === subject) &&
@@ -74,6 +75,7 @@ export default async function Classes({
         <Link href={link({ mode: mode === 'IN_PERSON' ? undefined : 'IN_PERSON' })} className={`chip ${mode === 'IN_PERSON' ? 'active' : ''}`}>In person</Link>
       </div>
 
+      {preview && <p className="notice">Enrolment opens soon. Here are the classes and timings we are launching with.</p>}
       <h2 style={{ marginTop: 8 }}>This week</h2>
       <div className="week">
         {order.map((d) => {
@@ -128,7 +130,9 @@ export default async function Classes({
                     {formatINR(c.pricePaise)}
                     <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}> / month</span>
                   </span>
-                  {c.stock === 0 ? (
+                  {preview ? (
+                    <span className="badge gold">Coming soon</span>
+                  ) : c.stock === 0 ? (
                     <span className="muted">Full</span>
                   ) : (
                     <AddToCartButton

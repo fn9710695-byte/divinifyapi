@@ -10,6 +10,7 @@ import { NestFactory } from '@nestjs/core';
 import serverless from 'serverless-http';
 import { AppModule } from '../../dist/app.module';
 import { createApp } from '../../dist/bootstrap';
+import { autoSetup } from '../../dist/db/auto-setup';
 
 type Handler = (event: unknown, context: unknown) => Promise<unknown>;
 let cached: Handler | undefined;
@@ -24,6 +25,7 @@ export function normalisePath(url: string): string {
 }
 
 async function bootstrap(): Promise<Handler> {
+  await autoSetup(process.env.DATABASE_URL);
   const app = await NestFactory.create(AppModule, { rawBody: true, logger: ['error', 'warn', 'log'] });
   createApp(app);
   await app.init();

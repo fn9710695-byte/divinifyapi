@@ -11,7 +11,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { createApp } from '../src/bootstrap';
-import { runMigrations } from '../src/db/migrate';
+import { applyMigrations } from '../src/db/auto-setup';
 import { users } from '../src/db/schema';
 
 const url = process.env.DATABASE_URL!;
@@ -44,7 +44,9 @@ function signedWebhook(event: object) {
 beforeAll(async () => {
   pool = new Pool({ connectionString: url });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
-  await runMigrations(url);
+  // The same embedded migrations the API applies on start-up.
+  expect(await applyMigrations(url)).toHaveLength(3);
+  expect(await applyMigrations(url)).toHaveLength(0);
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = moduleRef.createNestApplication({ rawBody: true });

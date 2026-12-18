@@ -5,6 +5,7 @@ import { AddToCartButton } from '@/components/AddToCartButton';
 import { ArtTags } from '@/components/ArtTags';
 import { ProductArt } from '@/components/three/ProductArt';
 import { ProductListing, api } from '@/lib/api';
+import { FALLBACK_PRODUCTS, ShopItem } from '@/lib/fallback';
 
 export const metadata: Metadata = { title: 'Shop' };
 export const revalidate = 60;
@@ -16,17 +17,28 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ q
   if (q) qs.set('q', q);
   if (valid) qs.set('category', valid);
 
-  let products: ProductListing[] = [];
+  let live: ProductListing[] | null = null;
   try {
-    products = await api<ProductListing[]>(`/listings${qs.size ? `?${qs}` : ''}`, { revalidate: 60 });
+    live = await api<ProductListing[]>(`/listings${qs.size ? `?${qs}` : ''}`, { revalidate: 60 });
+  } catch {
+    live = null;
+  }
+  // Use the launch catalogue when the API is unreachable, or the shop has no products at all.
+  let shopEmpty = live !== null && live.length === 0;
+  if (shopEmpty && qs.size) {
+    shopEmpty = await api<ProductListing[]>('/listings', { revalidate: 60 }).then((all) => all.length === 0, () => false);
+  }
+  const preview = live === null || shopEmpty;
+  const matches = (p: ShopItem) =>
+    (!valid || p.category === valid) && (!q || `${p.title} ${p.description}`.toLowerCase().includes(q.toLowerCase()));
+  const products: ShopItem[] = preview ? FALLBACK_PRODUCTS.filter(matches) : (live ?? []);
+  {
     // Browse in category order (Qurans first), then by price.
     const rank = (c: string | null) => {
       const i = PRODUCT_CATEGORIES.findIndex((x) => x.key === c);
       return i === -1 ? 99 : i;
     };
     products.sort((x, y) => rank(x.category) - rank(y.category) || x.pricePaise - y.pricePaise);
-  } catch {
-    products = [];
   }
 
   return (
@@ -51,6 +63,9 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ q
         ))}
       </div>
 
+      {preview && (
+        <p className="notice">Online ordering opens soon. Browse our launch catalogue below.</p>
+      )}
       {products.length === 0 ? (
         <p className="muted">No products found.</p>
       ) : (
@@ -71,7 +86,9 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ q
                 </span>
                 <div className="row">
                   <span className="price">{formatINR(p.pricePaise)}</span>
-                  {p.type === 'PHYSICAL' && p.stock === 0 ? (
+                  {'preview' in p && p.preview ? (
+                    <span className="badge gold">Coming soon</span>
+                  ) : p.type === 'PHYSICAL' && p.stock === 0 ? (
                     <span className="muted">Out of stock</span>
                   ) : (
                     <AddToCartButton

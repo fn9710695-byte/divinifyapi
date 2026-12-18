@@ -70,12 +70,14 @@ service binding.
 
    Don't set `NEXT_PUBLIC_API_URL` or `API_PREFIX` on Vercel; the defaults
    (`/api`) are right.
-4. **Run the migrations once** from your machine against that database:
+4. **Database setup is automatic.** When the API starts it applies any new
+   migrations (they are embedded in the code) and, if the shop has no
+   listings yet, loads the starter catalogue of 42 products and 9 classes.
+   Turn these off with `AUTO_MIGRATE=false` or `SEED_CATALOGUE=false`.
+   Optional sample accounts (admin, Shariah board, an imam) still need:
 
    ```bash
-   DATABASE_URL="postgres://..." pnpm --filter @divinifyy/api db:migrate:src
-   DATABASE_URL="postgres://..." pnpm db:seed              # optional sample accounts
-   DATABASE_URL="postgres://..." pnpm db:seed:catalogue    # shop products and Quran classes
+   DATABASE_URL="postgres://..." pnpm db:seed
    ```
 
 5. **Deploy.** Check `https://<your-domain>/api/health` returns `{"status":"ok"}`.
@@ -103,7 +105,7 @@ A scheduled function (`jobs.ts`) runs the jobs every 15 minutes.
    `apps/web/netlify.toml`, so leave those fields as detected.
 3. Add environment variables: `DATABASE_URL`, `JWT_SECRET`, `OTP_DEV_MODE=true`,
    `JOBS_SECRET` (and Razorpay keys later). Leave `APP_ENV` empty.
-4. Run the migrations once from your machine (same commands as for Vercel).
+4. Database setup is automatic on first start (see the Vercel section).
 5. Deploy, then check `https://<site>.netlify.app/api/health`.
 
 ## Tests
@@ -125,6 +127,10 @@ from original procedural models in `apps/web/src/components/three` (no photos
 or copied artwork). Flat items sway to keep their front in view; visitors can
 turn and zoom products on the product page. Motion is reduced for people who
 ask their device for less motion, and the site still works without WebGL.
+
+If the website can't reach the API, or the shop has no products yet, it
+shows the starter catalogue read-only ("Online ordering opens soon"), so
+visitors never see an empty shop.
 
 ## Using the website
 
