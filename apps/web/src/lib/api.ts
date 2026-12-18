@@ -53,7 +53,10 @@ export interface PrayerTimesResponse {
 
 export interface ProductListing extends Listing {
   stock: number | null;
+  category: string | null;
+  classSchedule: import('@divinifyy/shared').ClassSchedule | null;
   store: { slug: string; name: string };
+  teacher?: { name: string; city: string; school: string | null };
 }
 
 export interface ScholarSummary {
@@ -72,6 +75,8 @@ export interface Listing {
   description: string | null;
   pricePaise: number;
   durationMinutes: number | null;
+  category?: string | null;
+  classSchedule?: import('@divinifyy/shared').ClassSchedule | null;
 }
 
 export interface Storefront {

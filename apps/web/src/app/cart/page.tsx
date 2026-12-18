@@ -107,7 +107,10 @@ export default function CartPage() {
             <div key={l.listingId} className="cart-line">
               <div>
                 <strong>{l.title}</strong>
-                <div className="muted" style={{ fontSize: 13 }}>{l.storeName}</div>
+                <div className="muted" style={{ fontSize: 13 }}>
+                  {l.storeName}
+                  {l.type === 'CLASS' && ` · ${l.quantity} month${l.quantity > 1 ? 's' : ''} of class fees`}
+                </div>
               </div>
               <div className="qty">
                 <button type="button" className="ghost" onClick={() => update(lines.map((x) => (x.listingId === l.listingId ? { ...x, quantity: Math.max(1, x.quantity - 1) } : x)))}>−</button>

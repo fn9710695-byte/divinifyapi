@@ -76,7 +76,8 @@ export interface CartLine {
   title: string;
   pricePaise: number;
   storeName: string;
-  type: 'DIGITAL' | 'PHYSICAL';
+  type: 'DIGITAL' | 'PHYSICAL' | 'CLASS';
+  /** Products: units. Classes: months of fees. */
   quantity: number;
 }
 

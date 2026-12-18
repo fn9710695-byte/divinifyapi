@@ -437,6 +437,61 @@ describe('Divinifyy API', () => {
     expect(searched.body[0].store.slug).toBe('hafiz-yusuf');
   });
 
+  it('sorts products into categories and sells classes with a timetable and seats', async () => {
+    const hafiz = await login('+919800000050');
+    await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'PHYSICAL', title: 'Rug', pricePaise: 1000, stock: 1, category: 'NOT_A_CATEGORY' })
+      .expect(400);
+    await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'CLASS', title: 'Tajweed without timetable', pricePaise: 150_000, durationMinutes: 45 })
+      .expect(400);
+
+    const schedule = {
+      subject: 'TAJWEED', days: [1, 3, 5], startTime: '11:00', level: 'BEGINNER',
+      mode: 'ONLINE', teacherGender: 'MALE', audience: 'ALL',
+    };
+    await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'CLASS', title: 'Bad time', pricePaise: 150_000, durationMinutes: 45, stock: 1, classSchedule: { ...schedule, startTime: '25:00' } })
+      .expect(400);
+    const cls = await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'CLASS', title: 'Tajweed circle', pricePaise: 150_000, durationMinutes: 45, stock: 1, classSchedule: schedule })
+      .expect(201);
+    const mat = await api()
+      .post('/listings')
+      .set(auth(hafiz))
+      .send({ type: 'PHYSICAL', title: 'Travel prayer mat', pricePaise: 34_900, stock: 5, category: 'PRAYER_MATS' })
+      .expect(201);
+    for (const id of [cls.body.id, mat.body.id]) {
+      await api().post(`/admin/listings/${id}/review`).set(auth(admin)).send({ approve: true }).expect(200);
+    }
+
+    const mats = await api().get('/listings?category=PRAYER_MATS').expect(200);
+    expect(mats.body.map((l: { title: string }) => l.title)).toEqual(['Travel prayer mat']);
+    const classes = await api().get('/listings?types=CLASS').expect(200);
+    expect(classes.body[0].classSchedule.days).toEqual([1, 3, 5]);
+    expect(classes.body[0].teacher.name).toBe('Hafiz Yusuf');
+    expect((await api().get(`/listings/${cls.body.id}`).expect(200)).body.store.slug).toBe('hafiz-yusuf');
+
+    // Enrol for 3 months: one seat, three months' fee.
+    const o = await api()
+      .post('/orders')
+      .set(auth(customer))
+      .send({ items: [{ listingId: cls.body.id, quantity: 3 }] })
+      .expect(201);
+    expect(o.body.totalPaise).toBe(450_000);
+    expect(o.body.subOrders[0].commissionPaise).toBe(90_000); // 20% Basic plan on classes
+    // The only seat is taken.
+    await api().post('/orders').set(auth(customer)).send({ items: [{ listingId: cls.body.id, quantity: 1 }] }).expect(409);
+  });
+
   it('returns the five daily prayers and a monthly timetable', async () => {
     const r = await api().get('/prayer/times?lat=17.385&lng=78.4867&date=2027-02-10&school=HANAFI').expect(200);
     expect(r.body.prayers.map((p: { name: string }) => p.name)).toEqual(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);

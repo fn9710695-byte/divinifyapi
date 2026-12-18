@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SellerPlan, splitCommission } from '@divinifyy/shared';
-import { and, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DB, Database, Tx } from '../db/db.module';
 import { listings, orderItems, orders, scholars, storefronts, subOrders } from '../db/schema';
@@ -40,7 +40,8 @@ export function planSubOrders(items: CartItem[], rows: ListingRow[]): PlannedSub
   for (const item of items) {
     const l = byId.get(item.listingId);
     if (!l || l.status !== 'LIVE') throw badRequest(`Listing ${item.listingId} is not available`);
-    if (l.type !== 'DIGITAL' && l.type !== 'PHYSICAL') {
+    // Products, and classes (each unit is one month's fee). Services are booked instead.
+    if (l.type !== 'DIGITAL' && l.type !== 'PHYSICAL' && l.type !== 'CLASS') {
       throw badRequest(`"${l.title}" is a service; book it instead of adding it to the cart`);
     }
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 50) {
@@ -104,13 +105,17 @@ export class OrdersService {
       // Reserve stock atomically; fails if another buyer took the last one.
       for (const item of items) {
         const row = rows.find((r) => r.id === item.listingId)!;
-        if (row.type !== 'PHYSICAL') continue;
+        // Physical stock is per unit; a class seat is one per enrolment, however many months.
+        if (row.type !== 'PHYSICAL' && row.type !== 'CLASS') continue;
+        const units = row.type === 'CLASS' ? 1 : item.quantity;
         const reserved = await tx
           .update(listings)
-          .set({ stock: sql`${listings.stock} - ${item.quantity}` })
-          .where(and(eq(listings.id, item.listingId), gte(listings.stock, item.quantity)))
+          .set({ stock: sql`${listings.stock} - ${units}` })
+          .where(and(eq(listings.id, item.listingId), or(isNull(listings.stock), gte(listings.stock, units))))
           .returning({ id: listings.id });
-        if (!reserved.length) throw conflict(`Not enough stock for "${row.title}"`);
+        if (!reserved.length) {
+          throw conflict(row.type === 'CLASS' ? `"${row.title}" is full` : `Not enough stock for "${row.title}"`);
+        }
       }
 
       const total = planned.reduce((s, p) => s + p.grossPaise, 0);

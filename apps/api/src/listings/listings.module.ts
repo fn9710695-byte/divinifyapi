@@ -1,10 +1,47 @@
 import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { LISTING_TYPES, ListingType } from '@divinifyy/shared';
-import { IsIn, IsInt, IsOptional, IsPositive, IsString, Length, Max, Min } from 'class-validator';
+import {
+  CLASS_LEVELS,
+  CLASS_MODES,
+  CLASS_SUBJECTS,
+  ClassLevel,
+  ClassMode,
+  ClassSubject,
+  LISTING_TYPES,
+  ListingType,
+  PRODUCT_CATEGORY_KEYS,
+  ProductCategory,
+} from '@divinifyy/shared';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsPositive,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { AuthUser, CurrentUser, Public } from '../common/auth';
 import { StorefrontsModule } from '../storefronts/storefronts.module';
 import { ListingsService } from './listings.service';
+
+export class ClassScheduleDto {
+  @IsIn(CLASS_SUBJECTS) subject: ClassSubject;
+  @IsArray() @ArrayNotEmpty() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) days: number[];
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) startTime: string;
+  @IsOptional() @IsString() timeZone: string = 'Asia/Kolkata';
+  @IsIn(CLASS_LEVELS) level: ClassLevel;
+  @IsIn(CLASS_MODES) mode: ClassMode;
+  @IsIn(['FEMALE', 'MALE']) teacherGender: 'FEMALE' | 'MALE';
+  @IsIn(['KIDS', 'SISTERS', 'BROTHERS', 'ALL']) audience: 'KIDS' | 'SISTERS' | 'BROTHERS' | 'ALL';
+}
 
 export class CreateListingDto {
   @IsIn(LISTING_TYPES) type: ListingType;
@@ -13,6 +50,8 @@ export class CreateListingDto {
   @IsInt() @IsPositive() pricePaise: number;
   @IsOptional() @IsInt() @Min(5) @Max(24 * 60) durationMinutes?: number;
   @IsOptional() @IsInt() @Min(0) stock?: number;
+  @IsOptional() @IsIn(PRODUCT_CATEGORY_KEYS) category?: ProductCategory;
+  @IsOptional() @ValidateNested() @Type(() => ClassScheduleDto) classSchedule?: ClassScheduleDto;
 }
 
 class CatalogueQuery {
@@ -20,9 +59,12 @@ class CatalogueQuery {
   @IsOptional() @IsString() types?: string;
   @IsOptional() @IsString() @Length(1, 80) q?: string;
   @IsOptional() @IsString() store?: string;
+  @IsOptional() @IsIn(PRODUCT_CATEGORY_KEYS) category?: ProductCategory;
 }
 
 class UpdateListingDto {
+  @IsOptional() @IsIn(PRODUCT_CATEGORY_KEYS) category?: ProductCategory;
+  @IsOptional() @ValidateNested() @Type(() => ClassScheduleDto) classSchedule?: ClassScheduleDto;
   @IsOptional() @IsString() @Length(3, 140) title?: string;
   @IsOptional() @IsString() @Length(0, 5000) description?: string;
   @IsOptional() @IsInt() @IsPositive() pricePaise?: number;
@@ -48,7 +90,7 @@ export class ListingsController {
       ?.split(',')
       .map((t) => t.trim().toUpperCase())
       .filter((t): t is ListingType => (LISTING_TYPES as readonly string[]).includes(t));
-    return this.listings.catalogue({ types, search: q.q, store: q.store });
+    return this.listings.catalogue({ types, search: q.q, store: q.store, category: q.category });
   }
 
   @ApiBearerAuth()

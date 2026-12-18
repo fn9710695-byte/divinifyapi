@@ -30,6 +30,7 @@ pnpm --filter @divinifyy/shared build
 pnpm --filter @divinifyy/api build
 pnpm db:migrate
 pnpm db:seed                     # admin, Shariah board member, an imam with a storefront, causes
+pnpm db:seed:catalogue           # 42 shop products and 9 Quran classes with timetables (safe to re-run)
 pnpm --filter @divinifyy/api dev # http://localhost:4000/api, API docs at /api/docs
 pnpm --filter @divinifyy/web dev # http://localhost:3000 (proxies /api to :4000)
 pnpm --filter @divinifyy/customer dev
@@ -73,7 +74,8 @@ service binding.
 
    ```bash
    DATABASE_URL="postgres://..." pnpm --filter @divinifyy/api db:migrate:src
-   DATABASE_URL="postgres://..." pnpm db:seed    # optional sample data
+   DATABASE_URL="postgres://..." pnpm db:seed              # optional sample accounts
+   DATABASE_URL="postgres://..." pnpm db:seed:catalogue    # shop products and Quran classes
    ```
 
 5. **Deploy.** Check `https://<your-domain>/api/health` returns `{"status":"ok"}`.
@@ -115,13 +117,25 @@ pnpm -r typecheck
 
 CI runs all of these on every push and pull request.
 
+## The 3D website
+
+The site uses one shared WebGL canvas (React Three Fiber and drei `View`s) so
+the hero scene, every product card and the product viewer are real 3D, drawn
+from original procedural models in `apps/web/src/components/three` (no photos
+or copied artwork). Flat items sway to keep their front in view; visitors can
+turn and zoom products on the product page. Motion is reduced for people who
+ask their device for less motion, and the site still works without WebGL.
+
 ## Using the website
 
 - **Admin** (`/admin`, sign in as an admin): add a hafiz, imam or other scholar
   directly (already verified, optionally with their store), add products to any
   store (live immediately), review sellers' listings and approve applications.
-- **Sellers** (`/dashboard`): open a store, add products and services; they go
-  live after review.
+- **Sellers and teachers** (`/dashboard`): open a store, add products (with a
+  category) and classes (with days, start time, level, mode, audience, teacher
+  and seats); they go live after review.
+- **Classes** (`/classes`): a weekly timetable and filters. Families enrol by
+  paying monthly fees through the cart; each enrolment takes one seat.
 - **Customers**: browse `/shop`, add to cart, sign in with their phone and pay.
   Without Razorpay keys, checkout runs in test mode.
 

@@ -22,6 +22,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import {
   BOOKING_STATUSES,
+  ClassSchedule,
   FAITHS,
   FUNDS,
   LISTING_TYPES,
@@ -228,13 +229,20 @@ export const listings = pgTable(
     description: text('description'),
     pricePaise: integer('price_paise').notNull(),
     durationMinutes: integer('duration_minutes'),
-    /** Physical products only; null means stock is not tracked. */
+    /** Physical products: units in stock. Classes: seats left. Null = not tracked. */
     stock: integer('stock'),
+    /** Shop category (packages/shared PRODUCT_CATEGORIES), for products. */
+    category: text('category'),
+    /** Weekly timetable, for classes (packages/shared ClassSchedule). */
+    classSchedule: jsonb('class_schedule').$type<ClassSchedule>(),
     status: listingStatus('status').notNull().default('PENDING_REVIEW'),
     reviewNote: text('review_note'),
     ...timestamps,
   },
-  (t) => [index('listing_store_status_idx').on(t.storefrontId, t.status)],
+  (t) => [
+    index('listing_store_status_idx').on(t.storefrontId, t.status),
+    index('listing_category_idx').on(t.category, t.status),
+  ],
 );
 
 // ---------- Bookings ----------

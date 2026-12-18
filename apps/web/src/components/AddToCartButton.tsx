@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { CartLine, addToCart } from '@/lib/client';
 
-export function AddToCartButton({ line }: { line: Omit<CartLine, 'quantity'> }) {
+export function AddToCartButton({ line, label = 'Add to cart' }: { line: Omit<CartLine, 'quantity'>; label?: string }) {
   const [added, setAdded] = useState(false);
   return (
     <button
@@ -14,7 +14,7 @@ export function AddToCartButton({ line }: { line: Omit<CartLine, 'quantity'> }) 
         setTimeout(() => setAdded(false), 1500);
       }}
     >
-      {added ? 'Added ✓' : 'Add to cart'}
+      {added ? 'Added ✓' : label}
     </button>
   );
 }

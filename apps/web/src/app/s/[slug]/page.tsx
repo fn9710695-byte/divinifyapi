@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { formatINR } from '@divinifyy/shared';
+import Link from 'next/link';
+import { artFor, formatINR, scheduleText } from '@divinifyy/shared';
+import { ProductArt } from '@/components/three/ProductArt';
 import { ApiError, Storefront, api } from '@/lib/api';
 
 export const revalidate = 120;
@@ -50,16 +52,23 @@ export default async function StorefrontPage({ params }: { params: Promise<{ slu
       ) : (
         <div className="grid">
           {store.listings.map((l) => (
-            <div key={l.id} className="card">
-              <span className="badge">{TYPE_LABELS[l.type]}</span>
-              <h3 style={{ margin: '8px 0 4px' }}>{l.title}</h3>
-              {l.description && <p className="muted">{l.description}</p>}
-              <p>
-                <span className="price">{formatINR(l.pricePaise)}</span>
-                {l.durationMinutes ? <span className="muted"> · {l.durationMinutes} min</span> : null}
-              </p>
-              <p className="muted" style={{ fontSize: 13 }}>Book or buy in the Divinifyy app.</p>
-            </div>
+            <Link key={l.id} href={`/shop/${l.id}`} className="card product tilt">
+              <div className="art-wrap">
+                <ProductArt art={artFor(l.category, l.type)} />
+              </div>
+              <div className="body">
+                <span className="badge">{TYPE_LABELS[l.type]}</span>
+                <h3>{l.title}</h3>
+                {l.classSchedule && <span className="muted">{scheduleText(l.classSchedule, l.durationMinutes)}</span>}
+                <div className="row">
+                  <span className="price">
+                    {formatINR(l.pricePaise)}
+                    {l.type === 'CLASS' && <span className="muted" style={{ fontSize: 13, fontWeight: 400 }}> / month</span>}
+                  </span>
+                  {l.durationMinutes && l.type !== 'CLASS' ? <span className="muted">{l.durationMinutes} min</span> : null}
+                </div>
+              </div>
+            </Link>
           ))}
         </div>
       )}

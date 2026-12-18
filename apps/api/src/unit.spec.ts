@@ -102,6 +102,13 @@ describe('planSubOrders', () => {
     expect(s2.commissionPaise).toBe(8_000); // 10% on products, Pro plan
   });
 
+  it('allows classes in the cart at the service commission rate', () => {
+    const cls = [{ ...base, id: 'k', storefrontId: 's3', title: 'Tajweed', pricePaise: 150_000, type: 'CLASS' as const }];
+    const [p] = planSubOrders([{ listingId: 'k', quantity: 2 }], cls);
+    expect(p.grossPaise).toBe(300_000);
+    expect(p.commissionPaise).toBe(60_000);
+  });
+
   it('refuses services in the cart', () => {
     expect(() => planSubOrders([{ listingId: 'd', quantity: 1 }], rows)).toThrow(/book it/);
   });
@@ -128,6 +135,7 @@ describe('storefront and listing rules', () => {
     expect(() => ListingsService.validate({ type: 'SERVICE', pricePaise: 100 })).toThrow(/duration/);
     expect(() => ListingsService.validate({ type: 'PHYSICAL', pricePaise: 100 })).toThrow(/stock/);
     expect(() => ListingsService.validate({ type: 'DIGITAL', pricePaise: 100, stock: 5 })).toThrow(/Only physical/);
+    expect(() => ListingsService.validate({ type: 'CLASS', pricePaise: 100, durationMinutes: 30 })).toThrow(/timetable/);
   });
 });
 

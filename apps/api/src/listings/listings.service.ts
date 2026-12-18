@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ListingType } from '@divinifyy/shared';
+import { ClassSchedule, ListingType, PRODUCT_CATEGORY_KEYS, ProductCategory, validateSchedule } from '@divinifyy/shared';
 import { SQL, and, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { DB, Database } from '../db/db.module';
@@ -12,7 +12,10 @@ export interface ListingInput {
   description?: string;
   pricePaise: number;
   durationMinutes?: number;
+  /** Physical products: stock. Classes: seats. */
   stock?: number;
+  category?: ProductCategory;
+  classSchedule?: ClassSchedule;
 }
 
 /**
@@ -35,8 +38,17 @@ export class ListingsService {
     const timed = input.type === 'SERVICE' || input.type === 'CONSULTATION' || input.type === 'CLASS';
     if (timed && !input.durationMinutes) throw badRequest('Services, consultations and classes need a duration');
     if (input.type === 'PHYSICAL' && input.stock === undefined) throw badRequest('Physical products need a stock count');
-    if (input.type !== undefined && input.type !== 'PHYSICAL' && input.stock !== undefined) {
-      throw badRequest('Only physical products track stock');
+    if (input.type !== undefined && !['PHYSICAL', 'CLASS'].includes(input.type) && input.stock !== undefined) {
+      throw badRequest('Only physical products (stock) and classes (seats) track a count');
+    }
+    if (input.category !== undefined && !PRODUCT_CATEGORY_KEYS.includes(input.category)) {
+      throw badRequest('Unknown category');
+    }
+    if (input.type === 'CLASS' && !input.classSchedule) throw badRequest('Classes need a timetable');
+    if (input.classSchedule) {
+      if (input.type !== undefined && input.type !== 'CLASS') throw badRequest('Only classes have a timetable');
+      const problem = validateSchedule(input.classSchedule);
+      if (problem) throw badRequest(problem);
     }
   }
 
@@ -110,7 +122,7 @@ export class ListingsService {
    * The public shop: live listings from approved scholars' stores.
    * Defaults to products (digital and physical).
    */
-  async catalogue(q: { types?: ListingType[]; search?: string; store?: string }) {
+  async catalogue(q: { types?: ListingType[]; search?: string; store?: string; category?: string }) {
     const types = q.types?.length ? q.types : (['DIGITAL', 'PHYSICAL'] as ListingType[]);
     const where: SQL[] = [
       eq(listings.status, 'LIVE'),
@@ -118,28 +130,34 @@ export class ListingsService {
       eq(scholars.verificationStatus, 'APPROVED'),
     ];
     if (q.store) where.push(eq(storefronts.slug, q.store));
+    if (q.category) where.push(eq(listings.category, q.category));
     if (q.search) {
       const term = `%${q.search.replace(/[%_]/g, '')}%`;
       where.push(or(ilike(listings.title, term), ilike(listings.description, term))!);
     }
     const rows = await this.db
-      .select({ listing: listings, store: { slug: storefronts.slug, name: storefronts.name } })
+      .select({
+        listing: listings,
+        store: { slug: storefronts.slug, name: storefronts.name },
+        teacher: { name: scholars.displayName, city: scholars.city, school: scholars.school },
+      })
       .from(listings)
       .innerJoin(storefronts, eq(storefronts.id, listings.storefrontId))
       .innerJoin(scholars, eq(scholars.id, storefronts.scholarId))
       .where(and(...where))
       .orderBy(desc(listings.createdAt))
-      .limit(100);
-    return rows.map((r) => ({ ...r.listing, store: r.store }));
+      .limit(200);
+    return rows.map((r) => ({ ...r.listing, store: r.store, teacher: r.teacher }));
   }
 
   async publicGet(id: string) {
-    const [l] = await this.db
-      .select()
+    const [row] = await this.db
+      .select({ listing: listings, store: { slug: storefronts.slug, name: storefronts.name } })
       .from(listings)
+      .innerJoin(storefronts, eq(storefronts.id, listings.storefrontId))
       .where(and(eq(listings.id, id), eq(listings.status, 'LIVE')));
-    if (!l) throw notFound('Listing');
-    return l;
+    if (!row) throw notFound('Listing');
+    return { ...row.listing, store: row.store };
   }
 
   async getWithStore(id: string) {

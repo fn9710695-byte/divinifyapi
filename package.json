@@ -1,7 +1,7 @@
 {
   "name": "divinifyy",
   "private": true,
-  "description": "Divinifyy \u2014 multi-faith services marketplace (Islamic offering first)",
+  "description": "Divinifyy — multi-faith services marketplace (Islamic offering first)",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -15,7 +15,8 @@
     "db:up": "docker compose up -d postgres redis",
     "db:migrate": "pnpm --filter @divinifyy/api db:migrate",
     "db:seed": "pnpm --filter @divinifyy/api db:seed",
-    "postinstall": "pnpm --filter @divinifyy/shared build"
+    "postinstall": "pnpm --filter @divinifyy/shared build",
+    "db:seed:catalogue": "pnpm --filter @divinifyy/api db:seed:catalogue"
   },
   "devDependencies": {
     "turbo": "^2.5.0",
