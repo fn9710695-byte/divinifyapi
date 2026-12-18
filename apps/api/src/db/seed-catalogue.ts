@@ -38,14 +38,14 @@ const SELLERS = {
   },
   rahman: {
     phone: '+910000000012',
-    displayName: 'Hafiz Abdul Rahman',
+    displayName: 'Hafiz Abdullah',
     roles: ['HAFIZ', 'QARI', 'TEACHER'] as const,
     gender: 'MALE' as const,
     city: 'Hyderabad',
     languages: ['ur', 'hi', 'en'],
     bio: 'Hafiz and qari with an ijazah in Hafs. Teaching children and adults for 12 years.',
-    slug: 'hafiz-abdul-rahman',
-    storeName: 'Hafiz Abdul Rahman Academy',
+    slug: 'hafiz-abdullah',
+    storeName: 'Hafiz Abdullah Academy',
     tagline: 'Noorani Qaida, tajweed and hifz',
   },
   yusuf: {
@@ -98,6 +98,40 @@ async function ensureSeller(db: ReturnType<typeof drizzle<typeof schema>>, key: 
   return store.id;
 }
 
+/**
+ * Starter sellers that were renamed after a database was seeded. Moves the
+ * old store, scholar and user to the new name, once, and only while the old
+ * store still has its starter address. Real sellers are never touched.
+ */
+const RENAMED: { from: string; was: string; key: keyof typeof SELLERS }[] = [
+  { from: 'hafiz-abdul-rahman', was: 'Hafiz Abdul Rahman', key: 'rahman' },
+];
+
+export async function renameStarterSellers(db: ReturnType<typeof drizzle<typeof schema>>) {
+  let renamed = 0;
+  for (const r of RENAMED) {
+    const s = SELLERS[r.key];
+    const [old] = await db.select().from(schema.storefronts).where(eq(schema.storefronts.slug, r.from));
+    if (!old) continue;
+    const [taken] = await db.select({ id: schema.storefronts.id }).from(schema.storefronts).where(eq(schema.storefronts.slug, s.slug));
+    if (taken) continue;
+    await db.update(schema.storefronts).set({ slug: s.slug, name: s.storeName }).where(eq(schema.storefronts.id, old.id));
+    const [scholar] = await db
+      .update(schema.scholars)
+      .set({ displayName: s.displayName })
+      .where(and(eq(schema.scholars.id, old.scholarId), eq(schema.scholars.displayName, r.was)))
+      .returning();
+    if (scholar) {
+      await db
+        .update(schema.users)
+        .set({ name: s.displayName })
+        .where(and(eq(schema.users.id, scholar.userId), eq(schema.users.phone, s.phone)));
+    }
+    renamed++;
+  }
+  return renamed;
+}
+
 async function ensureListing(
   db: ReturnType<typeof drizzle<typeof schema>>,
   storefrontId: string,
@@ -117,6 +151,7 @@ export async function seedCatalogueIfEmpty(databaseUrl: string) {
   const pool = new Pool({ connectionString: databaseUrl });
   try {
     const db = drizzle(pool, { schema });
+    await renameStarterSellers(db);
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.listings);
     if (n > 0) return 0;
   } finally {

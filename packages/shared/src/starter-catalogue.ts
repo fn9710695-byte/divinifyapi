@@ -100,6 +100,6 @@ export const STARTER_STORE = { slug: 'divinifyy-essentials', name: 'Divinifyy Es
 
 export const STARTER_TEACHERS: Record<StarterClass['teacher'], { name: string; city: string; slug: string; store: string }> = {
   maryam: { name: 'Ustadha Maryam', city: 'Hyderabad', slug: 'ustadha-maryam', store: 'Ustadha Maryam Quran Classes' },
-  rahman: { name: 'Hafiz Abdul Rahman', city: 'Hyderabad', slug: 'hafiz-abdul-rahman', store: 'Hafiz Abdul Rahman Academy' },
+  rahman: { name: 'Hafiz Abdullah', city: 'Hyderabad', slug: 'hafiz-abdullah', store: 'Hafiz Abdullah Academy' },
   yusuf: { name: 'Ustadh Yusuf', city: 'Bengaluru', slug: 'ustadh-yusuf', store: 'Ustadh Yusuf Learning' },
 };
