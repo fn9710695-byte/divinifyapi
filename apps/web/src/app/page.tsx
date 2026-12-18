@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { PRODUCT_CATEGORIES, formatINR, scheduleText, artFor } from '@divinifyy/shared';
+import { MasjidCard } from '@/components/MasjidCard';
 import { PrayerBoard } from '@/components/PrayerBoard';
+import { MASJIDS } from '@/lib/masjids';
 import { NextPrayerChip } from '@/components/NextPrayerChip';
 import { HeroScene } from '@/components/three/HeroScene';
 import { ProductArt } from '@/components/three/ProductArt';
@@ -71,6 +73,18 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           ))}
         </div>
         {today && <PrayerBoard prayers={today.prayers} sunrise={today.sunrise} tomorrowFajr={tomorrow?.prayers[0]} />}
+      </section>
+
+      <section>
+        <div className="section-head">
+          <h2>Masjids in Bengaluru</h2>
+          <Link href="/masjids">All masjids →</Link>
+        </div>
+        <div className="grid masjid-grid">
+          {MASJIDS.map((m) => (
+            <MasjidCard key={m.slug} masjid={m} />
+          ))}
+        </div>
       </section>
 
       {classes.length > 0 && (

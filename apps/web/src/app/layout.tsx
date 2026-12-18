@@ -24,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/">Prayer</Link>
               <Link href="/timetable">Timetable</Link>
               <Link href="/classes">Classes</Link>
+              <Link href="/masjids">Masjids</Link>
               <Link href="/shop">Shop</Link>
               <Link href="/scholars">Scholars</Link>
               <Link href="/zakat">Zakat</Link>

@@ -184,3 +184,15 @@ form.zakat input, form.zakat select { padding: 10px 12px; border: 1px solid var(
 }
 
 .product .body .badge, .class-card .badge { align-self: flex-start; }
+
+/* Masjids */
+.masjid-grid { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+.masjid-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.masjid-photo { position: relative; aspect-ratio: 16 / 10; background: radial-gradient(ellipse at 50% 30%, #1d6b55 0%, #0a3a2d 60%, #06261d 100%); }
+.masjid-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.masjid-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-note { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: #d7e4dd; background: rgba(0,0,0,.25); padding: 2px 8px; border-radius: 999px; }
+.masjid-card .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.masjid-card h3 { margin: 0 0 2px; }
+.masjid-card .row { margin-top: auto; padding-top: 12px; }
+.btn.small { padding: 8px 14px; font-size: 14px; }

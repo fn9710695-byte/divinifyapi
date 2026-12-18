@@ -397,8 +397,67 @@ function Lantern() {
   );
 }
 
+/** A generic masjid: prayer hall, central dome, two minarets. An illustration, not a replica. */
+function Mosque() {
+  const white = { color: '#f4efe4', roughness: 0.7 };
+  const dome = useMemo(() => lathe([[0, 0.95], [0.18, 0.92], [0.5, 0.72], [0.62, 0.45], [0.6, 0.2], [0.55, 0.12], [0, 0.12]]), []);
+  const minaretTop = useMemo(() => lathe([[0, 0.42], [0.06, 0.36], [0.14, 0.2], [0.15, 0.08], [0, 0.08]], 24), []);
+  return (
+    <group position={[0, -0.85, 0]} rotation={[0.12, 0, 0]} scale={0.78}>
+      {/* base platform */}
+      <mesh position={[0, -0.05, 0]}>
+        <boxGeometry args={[2.6, 0.1, 1.5]} />
+        <meshStandardMaterial color="#d9cfb8" roughness={0.9} />
+      </mesh>
+      {/* prayer hall with arched entrance */}
+      <mesh position={[0, 0.45, 0]}>
+        <boxGeometry args={[1.5, 0.9, 1.1]} />
+        <meshStandardMaterial {...white} />
+      </mesh>
+      {[-0.45, 0, 0.45].map((x) => (
+        <mesh key={x} position={[x, 0.38, 0.555]}>
+          <planeGeometry args={[0.26, 0.5]} />
+          <meshStandardMaterial color="#0d4a3a" />
+        </mesh>
+      ))}
+      {/* drum and dome */}
+      <mesh position={[0, 1.0, 0]}>
+        <cylinderGeometry args={[0.52, 0.55, 0.22, 32]} />
+        <meshStandardMaterial {...white} />
+      </mesh>
+      <mesh geometry={dome} position={[0, 0.99, 0]}>
+        <meshStandardMaterial color="#1f7a62" roughness={0.35} metalness={0.2} />
+      </mesh>
+      <mesh position={[0, 2.03, 0]}>
+        <cylinderGeometry args={[0.015, 0.015, 0.22, 8]} />
+        <meshStandardMaterial {...GOLD} />
+      </mesh>
+      <mesh position={[0.03, 2.18, 0]} rotation={[0, 0, 0.3]}>
+        <torusGeometry args={[0.07, 0.018, 8, 24, Math.PI * 1.4]} />
+        <meshStandardMaterial {...GOLD} />
+      </mesh>
+      {/* minarets */}
+      {[-1.05, 1.05].map((x) => (
+        <group key={x} position={[x, 0, 0.35]}>
+          <mesh position={[0, 0.85, 0]}>
+            <cylinderGeometry args={[0.1, 0.13, 1.7, 16]} />
+            <meshStandardMaterial {...white} />
+          </mesh>
+          <mesh position={[0, 1.35, 0]}>
+            <cylinderGeometry args={[0.17, 0.17, 0.06, 16]} />
+            <meshStandardMaterial {...GOLD} />
+          </mesh>
+          <mesh geometry={minaretTop} position={[0, 1.62, 0]}>
+            <meshStandardMaterial color="#1f7a62" roughness={0.35} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
 /** Flat things sway so their decorated front stays in view; round things turn fully. */
-const SWAY = new Set<ArtKey>(['frame', 'clock', 'speaker', 'quran', 'mat', 'class', 'rehal', 'hamper']);
+const SWAY = new Set<ArtKey>(['frame', 'clock', 'speaker', 'quran', 'mat', 'class', 'rehal', 'hamper', 'mosque']);
 
 export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number }) {
   const ref = useRef<THREE.Group>(null);
@@ -449,6 +508,8 @@ export function ProductModel({ art, spin = 0.35 }: { art: ArtKey; spin?: number 
         );
       case 'service':
         return <Lantern />;
+      case 'mosque':
+        return <Mosque />;
       case 'hamper':
       default:
         return <Hamper />;

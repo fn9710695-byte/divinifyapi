@@ -20,7 +20,7 @@ export const PRODUCT_CATEGORIES = [
 ] as const;
 
 export type ProductCategory = (typeof PRODUCT_CATEGORIES)[number]['key'];
-export type ArtKey = (typeof PRODUCT_CATEGORIES)[number]['art'] | 'class' | 'service';
+export type ArtKey = (typeof PRODUCT_CATEGORIES)[number]['art'] | 'class' | 'service' | 'mosque';
 export const PRODUCT_CATEGORY_KEYS = PRODUCT_CATEGORIES.map((c) => c.key) as ProductCategory[];
 
 export function categoryLabel(key?: string | null): string {
