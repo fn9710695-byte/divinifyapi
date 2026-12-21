@@ -1,3 +1,4 @@
+import { safeStartupMessage } from './startup-failure';
 import { createHmac } from 'crypto';
 import { LedgerService, Accounts } from './ledger/ledger.service';
 import { ListingsService } from './listings/listings.service';
@@ -165,5 +166,19 @@ describe('PrayerService', () => {
     const { bearing } = prayer.qibla(hyderabad.latitude, hyderabad.longitude);
     expect(bearing).toBeGreaterThan(270);
     expect(bearing).toBeLessThan(300);
+  });
+});
+
+describe('start-up failure messages', () => {
+  it('never shows a connection string or password', () => {
+    const m = safeStartupMessage(new Error('connect ENOTFOUND db.example.com postgresql://user:p4ss@db.example.com/neondb'));
+    expect(m).not.toContain('p4ss');
+    expect(m).toContain('[address hidden]');
+  });
+  it('explains a wrong database password in plain words', () => {
+    expect(safeStartupMessage(new Error('password authentication failed for user "neondb_owner"'))).toMatch(/database password is wrong/);
+  });
+  it('names missing settings', () => {
+    expect(safeStartupMessage(new Error('Missing required environment variables: JWT_SECRET'))).toMatch(/JWT_SECRET.*Add them in Vercel/);
   });
 });
