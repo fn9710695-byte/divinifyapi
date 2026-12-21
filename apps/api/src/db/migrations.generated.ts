@@ -103,5 +103,19 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "ALTER TABLE \"listings\" ADD COLUMN \"class_schedule\" jsonb;",
       "CREATE INDEX \"listing_category_idx\" ON \"listings\" USING btree (\"category\",\"status\");"
     ]
+  },
+  {
+    "tag": "0003_email_login",
+    "statements": [
+      "-- Email sign-in: a user can now sign in with a phone number, an email address\n-- or both. Codes go to whichever one they used.\nALTER TABLE \"otp_challenges\" ALTER COLUMN \"phone\" DROP NOT NULL;",
+      "ALTER TABLE \"users\" ALTER COLUMN \"phone\" DROP NOT NULL;",
+      "ALTER TABLE \"otp_challenges\" ADD COLUMN \"email\" text;",
+      "CREATE INDEX \"otp_email_created_idx\" ON \"otp_challenges\" USING btree (\"email\",\"created_at\");",
+      "-- Emails become sign-in names, so store them lower-case and blank out empties.\nUPDATE \"users\" SET \"email\" = NULLIF(lower(btrim(\"email\")), '');",
+      "-- An address held by two accounts can't sign in to either: keep it on the\n-- oldest account and clear it from the others.\nUPDATE \"users\" u SET \"email\" = NULL\n  WHERE u.\"email\" IS NOT NULL\n    AND EXISTS (SELECT 1 FROM \"users\" o WHERE o.\"email\" = u.\"email\"\n                AND (o.\"created_at\", o.\"id\") < (u.\"created_at\", u.\"id\"));",
+      "ALTER TABLE \"users\" ADD CONSTRAINT \"users_email_unique\" UNIQUE(\"email\");",
+      "ALTER TABLE \"users\" ADD CONSTRAINT \"users_phone_or_email\" CHECK (\"phone\" IS NOT NULL OR \"email\" IS NOT NULL);",
+      "ALTER TABLE \"otp_challenges\" ADD CONSTRAINT \"otp_one_destination\" CHECK ((\"phone\" IS NULL) <> (\"email\" IS NULL));"
+    ]
   }
 ];

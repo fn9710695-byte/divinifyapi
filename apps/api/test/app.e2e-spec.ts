@@ -45,7 +45,7 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: url });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
   // The same embedded migrations the API applies on start-up.
-  expect(await applyMigrations(url)).toHaveLength(3);
+  expect(await applyMigrations(url)).toHaveLength(4);
   expect(await applyMigrations(url)).toHaveLength(0);
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -89,6 +89,27 @@ describe('Divinifyy API', () => {
     board = await login('+919800000004');
     await api().get('/me').set(auth(customer)).expect(200);
     await api().get('/me').expect(401);
+  });
+
+  it('signs in by email code, case-insensitively, and rejects a wrong code', async () => {
+    const r = await api().post('/auth/email/request').send({ email: 'Aisha@Example.com ' }).expect(200);
+    expect(r.body.devCode).toMatch(/^\d{6}$/);
+    const wrong = r.body.devCode === '000000' ? '111111' : '000000';
+    await api().post('/auth/email/verify').send({ email: 'aisha@example.com', code: wrong }).expect(401);
+    const ok = await api()
+      .post('/auth/email/verify')
+      .send({ email: 'aisha@example.com', code: r.body.devCode })
+      .expect(200);
+    expect(ok.body.user.email).toBe('aisha@example.com');
+    expect(ok.body.user.phone).toBeNull();
+    // A second sign-in reaches the same account.
+    const again = await api().post('/auth/email/request').send({ email: 'aisha@example.com' }).expect(200);
+    const second = await api()
+      .post('/auth/email/verify')
+      .send({ email: 'aisha@example.com', code: again.body.devCode })
+      .expect(200);
+    expect(second.body.user.id).toBe(ok.body.user.id);
+    await api().post('/auth/email/request').send({ email: 'not-an-email' }).expect(400);
   });
 
   it('onboards a scholar through verification', async () => {
@@ -407,6 +428,14 @@ describe('Divinifyy API', () => {
     const hafiz = await login('+919800000050');
     expect((await api().get('/storefronts/me').set(auth(hafiz)).expect(200)).body.slug).toBe('hafiz-yusuf');
 
+    // A scholar can be added with only an email, and signs in with it.
+    const noPhone = { ...body, phone: undefined, store: undefined, displayName: 'Ustadha Noor', email: 'Ustadha.Noor@Example.com' };
+    await api().post('/admin/scholars').set(auth(admin)).send({ ...noPhone, email: undefined }).expect(400);
+    await api().post('/admin/scholars').set(auth(admin)).send(noPhone).expect(201);
+    const code = (await api().post('/auth/email/request').send({ email: 'ustadha.noor@example.com' }).expect(200)).body.devCode;
+    const noor = await api().post('/auth/email/verify').send({ email: 'ustadha.noor@example.com', code }).expect(200);
+    expect(noor.body.user.roles).toContain('SCHOLAR');
+
     const stores = await api().get('/admin/storefronts').set(auth(admin)).expect(200);
     const storeId = stores.body.find((x: { slug: string }) => x.slug === 'hafiz-yusuf').id;
 
@@ -507,6 +536,6 @@ describe('Divinifyy API', () => {
   it('creates a user only after a successful OTP', async () => {
     const db = drizzle(pool);
     const rows = await db.select().from(users);
-    expect(rows.length).toBe(5);
+    expect(rows.length).toBe(7); // 5 by phone, 1 by email, 1 scholar added by email
   });
 });

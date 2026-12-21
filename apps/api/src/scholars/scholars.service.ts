@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Faith, School, ScholarRole } from '@divinifyy/shared';
-import { SQL, and, arrayContains, eq, sql } from 'drizzle-orm';
+import { SQL, and, arrayContains, eq, or, sql } from 'drizzle-orm';
 import { PG, badRequest, conflict, notFound, pgCode } from '../common/errors';
 import { DB, Database } from '../db/db.module';
 import { scholars, storefronts, users } from '../db/schema';
@@ -21,8 +21,9 @@ export interface ApplyInput {
 }
 
 export interface AdminCreateInput extends ApplyInput {
-  /** The scholar's phone number, E.164. They sign in with it by OTP. */
-  phone: string;
+  /** E.164 phone and/or email; at least one. They sign in with it by OTP. */
+  phone?: string;
+  email?: string;
   policeVerified?: boolean;
   /** Optionally open their storefront at the same time. */
   store?: { slug: string; name: string; tagline?: string };
@@ -74,21 +75,43 @@ export class ScholarsService {
    * Creates the user account for their phone if it doesn't exist yet.
    */
   async createByAdmin(input: AdminCreateInput) {
-    const { phone, store, policeVerified, ...profile } = input;
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) throw badRequest('Phone must be in international format, e.g. +919876543210');
+    const { phone, store, policeVerified, ...rest } = input;
+    const { email: rawEmail, ...profile } = rest;
+    const email = rawEmail ? rawEmail.trim().toLowerCase() : undefined;
+    if (!phone && !email) throw badRequest('Give the scholar a phone number or an email address to sign in with');
+    if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) throw badRequest('Phone must be in international format, e.g. +919876543210');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw badRequest('Enter a valid email address');
     if (store) validateSlug(store.slug);
 
     return this.db.transaction(async (tx) => {
-      const [user] = await tx
-        .insert(users)
-        .values({ phone, name: profile.displayName, roles: ['CUSTOMER', 'SCHOLAR'] })
-        .onConflictDoUpdate({
-          target: users.phone,
-          set: {
-            roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['SCHOLAR']::user_role[])))`,
-          },
-        })
-        .returning();
+      // Reuse the account if they have already signed in with this phone or email.
+      const found = await tx
+        .select()
+        .from(users)
+        .where(or(phone ? eq(users.phone, phone) : sql`false`, email ? eq(users.email, email) : sql`false`));
+      if (found.length > 1) throw conflict('That phone number and email belong to two different accounts');
+
+      let user;
+      try {
+        [user] = found.length
+          ? await tx
+              .update(users)
+              .set({
+                phone: found[0].phone ?? phone ?? null,
+                email: found[0].email ?? email ?? null,
+                roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['SCHOLAR']::user_role[])))`,
+                updatedAt: new Date(),
+              })
+              .where(eq(users.id, found[0].id))
+              .returning()
+          : await tx
+              .insert(users)
+              .values({ phone: phone ?? null, email: email ?? null, name: profile.displayName, roles: ['CUSTOMER', 'SCHOLAR'] })
+              .returning();
+      } catch (err) {
+        if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('That phone number or email is already used by another account');
+        throw err;
+      }
 
       let scholar;
       try {
@@ -103,7 +126,7 @@ export class ScholarsService {
           })
           .returning();
       } catch (err) {
-        if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('This phone number already has a scholar profile');
+        if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('This person already has a scholar profile');
         throw err;
       }
 

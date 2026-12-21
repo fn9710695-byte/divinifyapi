@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { unavailable } from '../common/errors';
 
 export const SMS_SENDER = Symbol('SMS_SENDER');
 
@@ -11,6 +12,13 @@ export class DevSmsSender implements SmsSender {
   private readonly logger = new Logger('DevSms');
   async sendOtp(phone: string, code: string) {
     this.logger.warn(`OTP for ${phone}: ${code}`);
+  }
+}
+
+/** Used when no SMS provider is configured: phone sign-in is switched off. */
+export class DisabledSmsSender implements SmsSender {
+  async sendOtp(): Promise<void> {
+    throw unavailable('Phone sign-in is not available yet. Please sign in with your email.');
   }
 }
 

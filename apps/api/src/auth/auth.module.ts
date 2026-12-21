@@ -5,7 +5,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthGuard } from '../common/auth';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { DevSmsSender, Msg91SmsSender, SMS_SENDER } from './sms';
+import { DevEmailSender, DisabledEmailSender, EMAIL_SENDER, GmailEmailSender } from './email';
+import { DevSmsSender, DisabledSmsSender, Msg91SmsSender, SMS_SENDER } from './sms';
 
 @Global()
 @Module({
@@ -26,13 +27,25 @@ import { DevSmsSender, Msg91SmsSender, SMS_SENDER } from './sms';
     {
       provide: SMS_SENDER,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        config.get('OTP_DEV_MODE') === 'true'
-          ? new DevSmsSender()
-          : new Msg91SmsSender(
-              config.getOrThrow('MSG91_AUTH_KEY'),
-              config.getOrThrow('MSG91_OTP_TEMPLATE_ID'),
-            ),
+      // Real SMS once MSG91 keys are set; logged codes in test mode; else off.
+      useFactory: (config: ConfigService) => {
+        const key = config.get<string>('MSG91_AUTH_KEY');
+        const template = config.get<string>('MSG91_OTP_TEMPLATE_ID');
+        if (key && template) return new Msg91SmsSender(key, template);
+        return config.get('OTP_DEV_MODE') === 'true' ? new DevSmsSender() : new DisabledSmsSender();
+      },
+    },
+    {
+      provide: EMAIL_SENDER,
+      inject: [ConfigService],
+      // Real email once a Gmail account and app password are set; logged
+      // codes in test mode; else off.
+      useFactory: (config: ConfigService) => {
+        const user = config.get<string>('GMAIL_USER');
+        const pass = config.get<string>('GMAIL_APP_PASSWORD');
+        if (user && pass) return new GmailEmailSender(user, pass, config.get('EMAIL_FROM_NAME', 'Divinifyy'));
+        return config.get('OTP_DEV_MODE') === 'true' ? new DevEmailSender() : new DisabledEmailSender();
+      },
     },
   ],
   exports: [AuthService],

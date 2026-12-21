@@ -1,60 +1,102 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import { and, desc, eq, gte, isNull } from 'drizzle-orm';
-import { badRequest, tooMany, unauthorized } from '../common/errors';
+import { DomainError, badRequest, tooMany, unauthorized, unavailable } from '../common/errors';
 import { DB, Database } from '../db/db.module';
 import { otpChallenges, users } from '../db/schema';
+import { EMAIL_SENDER, EmailSender } from './email';
 import { SMS_SENDER, SmsSender } from './sms';
 
 const MAX_OTPS_PER_HOUR = 5;
 const MAX_ATTEMPTS = 5;
 const PHONE_RE = /^\+[1-9]\d{7,14}$/; // E.164
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Where a sign-in code goes: a phone number or an email address. */
+export type Destination = { kind: 'phone'; value: string } | { kind: 'email'; value: string };
+
+export const normaliseEmail = (email: string) => email.trim().toLowerCase();
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(DB) private readonly db: Database,
     @Inject(SMS_SENDER) private readonly sms: SmsSender,
+    @Inject(EMAIL_SENDER) private readonly mail: EmailSender,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
   ) {}
 
-  private hash(phone: string, code: string) {
+  private hash(to: Destination, code: string) {
     return createHmac('sha256', this.config.getOrThrow<string>('JWT_SECRET'))
-      .update(`${phone}:${code}`)
+      .update(`${to.kind}:${to.value}:${code}`)
       .digest('hex');
   }
 
-  async requestOtp(phone: string): Promise<{ sent: true; devCode?: string }> {
-    if (!PHONE_RE.test(phone)) throw badRequest('Phone must be in international format, e.g. +919876543210');
+  private match(to: Destination) {
+    return to.kind === 'phone' ? eq(otpChallenges.phone, to.value) : eq(otpChallenges.email, to.value);
+  }
 
+  requestOtp(phone: string) {
+    if (!PHONE_RE.test(phone)) throw badRequest('Phone must be in international format, e.g. +919876543210');
+    return this.request({ kind: 'phone', value: phone });
+  }
+
+  requestEmailOtp(email: string) {
+    const value = normaliseEmail(email);
+    if (!EMAIL_RE.test(value) || value.length > 254) throw badRequest('Enter a valid email address');
+    return this.request({ kind: 'email', value });
+  }
+
+  verifyOtp(phone: string, code: string) {
+    return this.verify({ kind: 'phone', value: phone }, code);
+  }
+
+  verifyEmailOtp(email: string, code: string) {
+    return this.verify({ kind: 'email', value: normaliseEmail(email) }, code);
+  }
+
+  private async request(to: Destination): Promise<{ sent: true; devCode?: string }> {
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
     const recent = await this.db
       .select({ id: otpChallenges.id })
       .from(otpChallenges)
-      .where(and(eq(otpChallenges.phone, phone), gte(otpChallenges.createdAt, hourAgo)));
+      .where(and(this.match(to), gte(otpChallenges.createdAt, hourAgo)));
     if (recent.length >= MAX_OTPS_PER_HOUR) throw tooMany('Too many codes requested; try again later');
 
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     const ttl = Number(this.config.get('OTP_TTL_SECONDS', 300));
+    // Send first, so a code that never left is not counted or left waiting.
+    try {
+      if (to.kind === 'phone') await this.sms.sendOtp(to.value, code);
+      else await this.mail.sendOtp(to.value, code, Math.round(ttl / 60));
+    } catch (err) {
+      if (err instanceof DomainError) throw err;
+      // The provider's own error stays in the server log, not the response.
+      this.logger.error(`Could not send ${to.kind === 'email' ? 'an email' : 'an SMS'} code: ${(err as Error).message}`);
+      throw unavailable(`We couldn't send the code right now. Please try again in a few minutes.`);
+    }
+
     await this.db.insert(otpChallenges).values({
-      phone,
-      codeHash: this.hash(phone, code),
+      phone: to.kind === 'phone' ? to.value : null,
+      email: to.kind === 'email' ? to.value : null,
+      codeHash: this.hash(to, code),
       expiresAt: new Date(Date.now() + ttl * 1000),
     });
-    await this.sms.sendOtp(phone, code);
 
     const dev = this.config.get('OTP_DEV_MODE') === 'true';
     return dev ? { sent: true, devCode: code } : { sent: true };
   }
 
-  async verifyOtp(phone: string, code: string) {
+  private async verify(to: Destination, code: string) {
     const [challenge] = await this.db
       .select()
       .from(otpChallenges)
-      .where(and(eq(otpChallenges.phone, phone), isNull(otpChallenges.consumedAt)))
+      .where(and(this.match(to), isNull(otpChallenges.consumedAt)))
       .orderBy(desc(otpChallenges.createdAt))
       .limit(1);
 
@@ -63,8 +105,8 @@ export class AuthService {
     }
 
     const expected = Buffer.from(challenge.codeHash, 'hex');
-    const actual = Buffer.from(this.hash(phone, code), 'hex');
-    if (!timingSafeEqual(expected, actual)) {
+    const actual = Buffer.from(this.hash(to, code), 'hex');
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
       await this.db
         .update(otpChallenges)
         .set({ attempts: challenge.attempts + 1 })
@@ -77,13 +119,20 @@ export class AuthService {
       .set({ consumedAt: new Date() })
       .where(eq(otpChallenges.id, challenge.id));
 
-    const [user] = await this.db
-      .insert(users)
-      .values({ phone })
-      .onConflictDoUpdate({ target: users.phone, set: { updatedAt: new Date() } })
-      .returning();
+    const [user] =
+      to.kind === 'phone'
+        ? await this.db
+            .insert(users)
+            .values({ phone: to.value })
+            .onConflictDoUpdate({ target: users.phone, set: { updatedAt: new Date() } })
+            .returning()
+        : await this.db
+            .insert(users)
+            .values({ email: to.value })
+            .onConflictDoUpdate({ target: users.email, set: { updatedAt: new Date() } })
+            .returning();
 
     const accessToken = await this.jwt.signAsync({ sub: user.id, roles: user.roles });
-    return { accessToken, user: { id: user.id, phone: user.phone, roles: user.roles } };
+    return { accessToken, user: { id: user.id, phone: user.phone, email: user.email, roles: user.roles } };
   }
 }

@@ -3,18 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { timingSafeEqual } from 'crypto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { DONATION_FUNDS, FAITHS, Faith, SCHOLAR_ROLES, SCHOOLS, School, ScholarRole, Fund } from '@divinifyy/shared';
-import { Type } from 'class-transformer';
-import {
-  ArrayNotEmpty,
-  IsArray,
-  IsBoolean,
-  IsIn,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  ValidateNested,
-} from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
 import { CreateListingDto } from '../listings/listings.module';
 import { StorefrontsModule } from '../storefronts/storefronts.module';
 import { StorefrontsService } from '../storefronts/storefronts.service';
@@ -44,7 +34,9 @@ class NewStoreDto {
 
 /** Add a hafiz, imam or other scholar directly, already verified. */
 class AdminCreateScholarDto {
-  @Matches(/^\+[1-9]\d{7,14}$/) phone: string;
+  /** At least one of phone and email: the scholar signs in with it. */
+  @IsOptional() @Matches(/^\+[1-9]\d{7,14}$/) phone?: string;
+  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsEmail() @MaxLength(254) email?: string;
   @IsString() @Length(2, 120) displayName: string;
   @IsIn(FAITHS) faith: Faith = 'ISLAM';
   @IsOptional() @IsIn(SCHOOLS) school?: School;

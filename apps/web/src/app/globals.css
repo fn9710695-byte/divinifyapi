@@ -205,3 +205,15 @@ form.zakat input, form.zakat select { padding: 10px 12px; border: 1px solid var(
 .art-tag.green { background: rgba(15, 110, 86, .9); color: #fff; }
 .art-tag.red { background: rgba(163, 45, 45, .9); color: #fff; }
 .art-price { position: absolute; right: 10px; bottom: 10px; z-index: 6; pointer-events: none; background: rgba(6, 38, 29, .88); color: #f3d690; font-weight: 700; font-size: 14px; padding: 5px 11px; border-radius: 999px; }
+
+/* A button that reads as a text link (e.g. "Use a different email"). */
+button.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand);
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+  justify-self: start;
+}

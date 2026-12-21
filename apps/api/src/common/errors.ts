@@ -18,6 +18,7 @@ export const conflict = (why: string) => new DomainError(why, 409, 'CONFLICT');
 export const badRequest = (why: string) => new DomainError(why, 400, 'BAD_REQUEST');
 export const unauthorized = (why = 'Not signed in') => new DomainError(why, 401, 'UNAUTHORIZED');
 export const tooMany = (why: string) => new DomainError(why, 429, 'TOO_MANY_REQUESTS');
+export const unavailable = (why: string) => new DomainError(why, 503, 'UNAVAILABLE');
 
 /** Postgres error codes we translate into domain errors. */
 export const PG = {

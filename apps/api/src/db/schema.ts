@@ -89,9 +89,11 @@ const timestamps = {
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
-  phone: text('phone').notNull().unique(),
+  /** E.164. Null for people who sign in by email only. */
+  phone: text('phone').unique(),
   name: text('name'),
-  email: text('email'),
+  /** Stored lower-case. Unique, so it can be used to sign in. */
+  email: text('email').unique(),
   roles: userRole('roles').array().notNull().default(['CUSTOMER']),
   faith: faith('faith'),
   school: school('school'),
@@ -105,14 +107,19 @@ export const otpChallenges = pgTable(
   'otp_challenges',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    phone: text('phone').notNull(),
+    /** Exactly one of phone and email is set: where the code was sent. */
+    phone: text('phone'),
+    email: text('email'),
     codeHash: text('code_hash').notNull(),
     attempts: integer('attempts').notNull().default(0),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     consumedAt: timestamp('consumed_at', { withTimezone: true }),
     createdAt: timestamps.createdAt,
   },
-  (t) => [index('otp_phone_created_idx').on(t.phone, t.createdAt)],
+  (t) => [
+    index('otp_phone_created_idx').on(t.phone, t.createdAt),
+    index('otp_email_created_idx').on(t.email, t.createdAt),
+  ],
 );
 
 export const consents = pgTable(

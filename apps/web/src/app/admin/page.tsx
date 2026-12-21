@@ -20,7 +20,7 @@ const ROLE_LABEL: Record<string, string> = {
 /** Add a hafiz, imam or other scholar directly, already verified. */
 function AddScholar({ onDone }: { onDone: (msg: string) => void }) {
   const empty = {
-    phone: '+91', displayName: '', roles: ['HAFIZ'] as string[], school: 'HANAFI', gender: 'MALE',
+    phone: '+91', email: '', displayName: '', roles: ['HAFIZ'] as string[], school: 'HANAFI', gender: 'MALE',
     languages: 'ur, hi', city: '', homeVisitsAllowed: true, policeVerified: false,
     openStore: true, slug: '', storeName: '',
   };
@@ -34,7 +34,8 @@ function AddScholar({ onDone }: { onDone: (msg: string) => void }) {
       const r = await call<{ scholar: { displayName: string }; storefront: { slug: string } | null }>('/admin/scholars', {
         method: 'POST',
         body: {
-          phone: f.phone.trim(),
+          ...(f.phone.trim().length > 3 ? { phone: f.phone.trim() } : {}),
+          ...(f.email.trim() ? { email: f.email.trim() } : {}),
           displayName: f.displayName.trim(),
           faith: 'ISLAM',
           roles: f.roles,
@@ -48,7 +49,7 @@ function AddScholar({ onDone }: { onDone: (msg: string) => void }) {
         },
       });
       onDone(
-        `${r.scholar.displayName} added and verified${r.storefront ? `, with a store at /s/${r.storefront.slug}` : ''}. They can sign in with ${f.phone}.`,
+        `${r.scholar.displayName} added and verified${r.storefront ? `, with a store at /s/${r.storefront.slug}` : ''}. They can sign in with ${[f.phone.trim().length > 3 ? f.phone.trim() : '', f.email.trim()].filter(Boolean).join(' or ')}.`,
       );
       setF(empty);
     } catch (err) {
@@ -67,8 +68,12 @@ function AddScholar({ onDone }: { onDone: (msg: string) => void }) {
         <input value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} placeholder="Hafiz Yusuf" required />
       </label>
       <label>
-        Phone (they sign in with this)
-        <input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} inputMode="tel" required />
+        Email (they sign in with this)
+        <input value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} type="email" inputMode="email" placeholder="name@gmail.com" />
+      </label>
+      <label>
+        Phone (optional)
+        <input value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} inputMode="tel" />
       </label>
       <fieldset style={{ gridColumn: '1 / -1' }}>
         <legend>Roles</legend>

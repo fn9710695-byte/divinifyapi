@@ -62,9 +62,11 @@ service binding.
    | --- | --- |
    | `DATABASE_URL` | Your Postgres connection string (pooled, with `sslmode=require`) |
    | `JWT_SECRET` | A long random string (at least 32 characters) |
-   | `OTP_DEV_MODE` | `true` while testing (codes come back in the response); `false` once MSG91 is set up |
+   | `OTP_DEV_MODE` | `true` while testing (codes come back in the response); `false` once Gmail or MSG91 is set up |
+   | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail address and app password that send sign-in codes by email (see "Email sign-in codes" below) |
+   | `EMAIL_FROM_NAME` | Name shown as the sender of those emails (default `Divinifyy`) |
    | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test keys, then live keys |
-   | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Needed when `OTP_DEV_MODE` is `false` |
+   | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Optional: SMS codes. Without them phone sign-in is off and people sign in by email |
    | `APP_ENV` | Leave empty until the real launch, then `production` |
    | `JOBS_SECRET` | Any random string; lets a scheduler call `POST /api/jobs/run` |
 
@@ -188,6 +190,32 @@ These are in the architecture document but outside this first foundation:
 - Payouts through Razorpay Route and daily reconciliation
 - Infrastructure as code (Terraform) and deployment manifests
 
+## Email sign-in codes (free, with Gmail)
+
+People can sign in with a 6-digit code sent to their email, so you don't need
+SMS or DLT registration to launch. The API sends the codes from a Gmail or
+Google Workspace account over SMTP.
+
+1. Use a separate account for this, for example `divinifyy.app@gmail.com`,
+   not your personal one.
+2. Turn on **2-Step Verification** for it (Google Account > Security).
+3. Create an **app password**: Google Account > Security > 2-Step
+   Verification > App passwords (or go to
+   https://myaccount.google.com/apppasswords). Name it "Divinifyy API" and
+   copy the 16-letter password.
+4. In Vercel (or Netlify), add `GMAIL_USER` = that address and
+   `GMAIL_APP_PASSWORD` = the app password, then redeploy. Never put the app
+   password in the code or in chat.
+5. Set `OTP_DEV_MODE` to `false` so codes are emailed, not shown on screen.
+
+Google limits how many emails one account can send a day (Google Workspace:
+2,000 a user; free Gmail accounts have their own limit), and the limits can change. That is plenty
+for a launch. When sign-ins grow, move to a transactional email service (for
+example Amazon SES, Brevo or Resend): only `src/auth/email.ts` changes.
+
+Admins can add a hafiz or scholar with an email address, a phone number or
+both; the scholar signs in with whichever they were given.
+
 ## Before production
 
 - Have a lawyer and chartered accountant review GST, TCS and TDS duties as an
@@ -195,5 +223,5 @@ These are in the architecture document but outside this first foundation:
   DPDP Act compliance.
 - Have the Shariah advisory board approve the Zakat rules in
   `packages/shared/src/zakat.ts` and set `ZAKAT_RULES_VERSION`.
-- Register SMS templates under India's DLT rules.
+- Set up Gmail sign-in codes (above), or register SMS templates under India's DLT rules and add the MSG91 keys.
 - Turn `OTP_DEV_MODE` off (the API refuses to start in production with it on).
