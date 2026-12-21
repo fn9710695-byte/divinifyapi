@@ -2,7 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
-import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
 import { DomainError, badRequest, tooMany, unauthorized, unavailable } from '../common/errors';
 import { DB, Database } from '../db/db.module';
 import { otpChallenges, users } from '../db/schema';
@@ -132,7 +132,36 @@ export class AuthService {
             .onConflictDoUpdate({ target: users.email, set: { updatedAt: new Date() } })
             .returning();
 
-    const accessToken = await this.jwt.signAsync({ sub: user.id, roles: user.roles });
-    return { accessToken, user: { id: user.id, phone: user.phone, email: user.email, roles: user.roles } };
+    const signedIn = (await this.promoteIfListedAdmin(to, user)) ?? user;
+    const accessToken = await this.jwt.signAsync({ sub: signedIn.id, roles: signedIn.roles });
+    return {
+      accessToken,
+      user: { id: signedIn.id, phone: signedIn.phone, email: signedIn.email, roles: signedIn.roles },
+    };
+  }
+
+  /**
+   * Emails in ADMIN_EMAILS and numbers in ADMIN_PHONES (comma-separated) get
+   * the admin role when they sign in, so the first admin needs no database
+   * access. Removing someone from the list does not take the role away.
+   */
+  private async promoteIfListedAdmin(to: Destination, user: typeof users.$inferSelect) {
+    if (user.roles.includes('ADMIN')) return null;
+    const key = to.kind === 'email' ? 'ADMIN_EMAILS' : 'ADMIN_PHONES';
+    const listed = String(this.config.get(key) ?? '')
+      .split(',')
+      .map((v) => (to.kind === 'email' ? normaliseEmail(v) : v.trim()))
+      .filter(Boolean);
+    if (!listed.includes(to.value)) return null;
+    const [promoted] = await this.db
+      .update(users)
+      .set({
+        roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['ADMIN']::user_role[])))`,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, user.id))
+      .returning();
+    this.logger.log(`Gave the admin role to a listed ${to.kind === 'email' ? 'email' : 'phone'} on sign-in`);
+    return promoted;
   }
 }

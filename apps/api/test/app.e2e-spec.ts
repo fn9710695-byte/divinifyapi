@@ -112,6 +112,13 @@ describe('Divinifyy API', () => {
     await api().post('/auth/email/request').send({ email: 'not-an-email' }).expect(400);
   });
 
+  it('makes listed emails admins when they sign in', async () => {
+    const c = (await api().post('/auth/email/request').send({ email: 'Owner@Divinifyy.test' }).expect(200)).body.devCode;
+    const r = await api().post('/auth/email/verify').send({ email: 'owner@divinifyy.test', code: c }).expect(200);
+    expect(r.body.user.roles).toContain('ADMIN');
+    await api().get('/admin/scholars').set(auth(r.body.accessToken)).expect(200);
+  });
+
   it('onboards a scholar through verification', async () => {
     const r = await api()
       .post('/scholars/apply')
@@ -536,6 +543,6 @@ describe('Divinifyy API', () => {
   it('creates a user only after a successful OTP', async () => {
     const db = drizzle(pool);
     const rows = await db.select().from(users);
-    expect(rows.length).toBe(7); // 5 by phone, 1 by email, 1 scholar added by email
+    expect(rows.length).toBe(8); // 5 by phone, 2 by email, 1 scholar added by email
   });
 });

@@ -65,6 +65,7 @@ service binding.
    | `OTP_DEV_MODE` | `true` while testing (codes come back in the response); `false` once Gmail or MSG91 is set up |
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail address and app password that send sign-in codes by email (see "Email sign-in codes" below) |
    | `EMAIL_FROM_NAME` | Name shown as the sender of those emails (default `Divinifyy`) |
+   | `ADMIN_EMAILS` | Your email (comma-separate several). These accounts become admins when they sign in at `/admin` |
    | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test keys, then live keys |
    | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Optional: SMS codes. Without them phone sign-in is off and people sign in by email |
    | `APP_ENV` | Leave empty until the real launch, then `production` |
@@ -136,7 +137,7 @@ visitors never see an empty shop.
 
 ## Using the website
 
-- **Admin** (`/admin`, sign in as an admin): add a hafiz, imam or other scholar
+- **Admin** (`/admin`, sign in with an email listed in `ADMIN_EMAILS`): add a hafiz, imam or other scholar
   directly (already verified, optionally with their store), add products to any
   store (live immediately), review sellers' listings and approve applications.
 - **Sellers and teachers** (`/dashboard`): open a store, add products (with a

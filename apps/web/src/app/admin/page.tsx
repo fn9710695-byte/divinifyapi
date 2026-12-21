@@ -195,7 +195,8 @@ export default function AdminPage() {
     return (
       <div className="card">
         <p>This account isn&apos;t an admin.</p>
-        <button className="ghost" onClick={() => { signOut(); setSignedIn(false); }}>Sign in with another number</button>
+        <p className="muted">Admins sign in with an email listed in the site&apos;s ADMIN_EMAILS setting.</p>
+        <button className="ghost" onClick={() => { signOut(); setSignedIn(false); }}>Sign in with another account</button>
       </div>
     );
   }

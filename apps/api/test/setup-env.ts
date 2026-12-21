@@ -9,3 +9,4 @@ process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_test';
 process.env.RAZORPAY_KEY_ID = '';
 process.env.GOLD_PER_GRAM_PAISE = '760000';
 process.env.SILVER_PER_GRAM_PAISE = '9500';
+process.env.ADMIN_EMAILS = 'someone@else.test, OWNER@divinifyy.test';
