@@ -117,5 +117,16 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "ALTER TABLE \"users\" ADD CONSTRAINT \"users_phone_or_email\" CHECK (\"phone\" IS NOT NULL OR \"email\" IS NOT NULL);",
       "ALTER TABLE \"otp_challenges\" ADD CONSTRAINT \"otp_one_destination\" CHECK ((\"phone\" IS NULL) <> (\"email\" IS NULL));"
     ]
+  },
+  {
+    "tag": "0004_admin_access_requests",
+    "statements": [
+      "CREATE TYPE \"public\".\"admin_request_status\" AS ENUM('PENDING', 'APPROVED', 'REJECTED');",
+      "CREATE TABLE \"admin_access_requests\" (\n\t\"id\" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,\n\t\"user_id\" uuid NOT NULL,\n\t\"note\" text,\n\t\"status\" \"admin_request_status\" DEFAULT 'PENDING' NOT NULL,\n\t\"decided_by\" uuid,\n\t\"decided_at\" timestamp with time zone,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+      "ALTER TABLE \"admin_access_requests\" ADD CONSTRAINT \"admin_access_requests_user_id_users_id_fk\" FOREIGN KEY (\"user_id\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "ALTER TABLE \"admin_access_requests\" ADD CONSTRAINT \"admin_access_requests_decided_by_users_id_fk\" FOREIGN KEY (\"decided_by\") REFERENCES \"public\".\"users\"(\"id\") ON DELETE no action ON UPDATE no action;",
+      "CREATE INDEX \"admin_request_status_idx\" ON \"admin_access_requests\" USING btree (\"status\",\"created_at\");",
+      "CREATE UNIQUE INDEX \"admin_request_one_pending\" ON \"admin_access_requests\" USING btree (\"user_id\") WHERE status = 'PENDING';"
+    ]
   }
 ];

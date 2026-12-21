@@ -1,0 +1,206 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { SignIn } from '@/components/SignIn';
+import {
+  AccessRequests,
+  Bookings,
+  Orders,
+  Overview,
+  Products,
+  ScholarRequests,
+  Section,
+  Summary,
+} from '@/components/sections';
+import { ApiError, call, getToken, signOut, tokenRoles, when } from '@/lib/client';
+
+interface Me {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  roles: string[];
+}
+interface Access {
+  isAdmin: boolean;
+  request: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string; decidedAt: string | null } | null;
+}
+
+const NAV: [Section, string, keyof Summary | null][] = [
+  ['overview', 'Today', null],
+  ['scholars', 'Hafiz & scholars', 'scholarRequests'],
+  ['products', 'New products', 'productReviews'],
+  ['orders', 'Orders', 'ordersToApprove'],
+  ['bookings', 'Bookings', 'bookingsToApprove'],
+  ['access', 'Admin access', 'adminRequests'],
+];
+
+export default function AdminApp() {
+  const [state, setState] = useState<'loading' | 'signed-out' | 'not-admin' | 'admin'>('loading');
+  const [me, setMe] = useState<Me | null>(null);
+  const [access, setAccess] = useState<Access | null>(null);
+  const [section, setSection] = useState<Section>('overview');
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+
+  const notify = useCallback((text: string, error?: boolean) => {
+    if (!getToken()) setState('signed-out'); // the session expired during an action
+    setNotice({ text, error });
+  }, []);
+
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await call<Summary>('/admin/summary'));
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) setState('signed-out');
+    }
+  }, []);
+
+  const start = useCallback(async () => {
+    if (!getToken()) return setState('signed-out');
+    try {
+      const [user, acc] = await Promise.all([call<Me>('/me'), call<Access>('/admin-access/me')]);
+      if (acc.isAdmin && !tokenRoles().includes('ADMIN')) {
+        // Approved since this sign-in: a fresh sign-in picks up the admin role.
+        signOut();
+        setNotice({ text: 'Your admin access is approved. Sign in once more to open the dashboard.' });
+        return setState('signed-out');
+      }
+      setMe(user);
+      setAccess(acc);
+      setState(acc.isAdmin ? 'admin' : 'not-admin');
+      if (acc.isAdmin) loadSummary();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) return setState('signed-out');
+      setNotice({ text: (err as Error).message, error: true });
+      setState('signed-out');
+    }
+  }, [loadSummary]);
+
+  useEffect(() => {
+    start();
+  }, [start]);
+
+  const leave = () => {
+    signOut();
+    setMe(null);
+    setAccess(null);
+    setSummary(null);
+    setSection('overview');
+    setState('signed-out');
+  };
+
+  if (state === 'loading') return <div className="center"><p style={{ color: '#f3d690' }}>Loading…</p></div>;
+  if (state === 'signed-out') {
+    return <SignIn notice={notice?.text} onSignedIn={() => { setNotice(null); setState('loading'); start(); }} />;
+  }
+  if (state === 'not-admin') return <RequestAccess me={me} access={access} onSignOut={leave} onChange={start} />;
+
+  const go = (s: Section) => {
+    setNotice(null);
+    setSection(s);
+  };
+  const props = { notify, refresh: loadSummary };
+
+  return (
+    <div className="shell">
+      <aside className="side">
+        <div className="brand">
+          Divinifyy<span>Admin</span>
+        </div>
+        {NAV.map(([key, label, countKey]) => {
+          const n = countKey && summary ? summary[countKey] : null;
+          return (
+            <button key={key} type="button" className={`nav-item ${section === key ? 'active' : ''}`} onClick={() => go(key)}>
+              {label}
+              {n !== null && <span className={`count ${n ? '' : 'zero'}`}>{n}</span>}
+            </button>
+          );
+        })}
+        <div className="who">
+          Signed in as<br />
+          <b style={{ color: '#dfe8e2' }}>{me?.email ?? me?.phone}</b>
+          <br />
+          <button type="button" className="link" onClick={leave}>Sign out</button>
+        </div>
+      </aside>
+      <main className="content">
+        {notice && (
+          <p className={`notice ${notice.error ? 'error' : ''}`} role="status">
+            {notice.text}
+          </p>
+        )}
+        {section === 'overview' && <Overview summary={summary} go={go} />}
+        {section === 'scholars' && <ScholarRequests {...props} />}
+        {section === 'products' && <Products {...props} />}
+        {section === 'orders' && <Orders {...props} />}
+        {section === 'bookings' && <Bookings {...props} />}
+        {section === 'access' && <AccessRequests {...props} />}
+      </main>
+    </div>
+  );
+}
+
+/** Shown to someone who signed in but isn't an admin yet. */
+function RequestAccess({
+  me,
+  access,
+  onSignOut,
+  onChange,
+}: {
+  me: Me | null;
+  access: Access | null;
+  onSignOut: () => void;
+  onChange: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const req = access?.request;
+
+  async function ask(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await call('/admin-access/request', { method: 'POST', body: { note: note.trim() || undefined } });
+      onChange();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="center">
+      <div className="card auth">
+        <p className="brand">Divinifyy Admin</p>
+        <p>
+          You&apos;re signed in as <b>{me?.email ?? me?.phone}</b>, but this account isn&apos;t an admin yet.
+        </p>
+        {req?.status === 'PENDING' ? (
+          <>
+            <p className="notice">
+              Your request was sent on {when(req.createdAt)}. An admin needs to approve it. Check back later, or press
+              Refresh once they tell you it&apos;s done.
+            </p>
+            <button type="button" onClick={onChange}>Refresh</button>
+          </>
+        ) : (
+          <form onSubmit={ask} style={{ display: 'grid', gap: 12 }}>
+            {req?.status === 'REJECTED' && (
+              <p className="notice error">Your last request was not approved. You can ask again.</p>
+            )}
+            <label>
+              Why do you need admin access? (optional)
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="For example: I manage the Masjid-e-Rizwan listings" />
+            </label>
+            <button type="submit" disabled={busy}>{busy ? 'Sending…' : 'Request admin access'}</button>
+            {error && <p className="notice error">{error}</p>}
+          </form>
+        )}
+        <button type="button" className="ghost" onClick={onSignOut}>Sign out</button>
+      </div>
+    </div>
+  );
+}

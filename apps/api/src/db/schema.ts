@@ -18,8 +18,10 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import {
   BOOKING_STATUSES,
   ClassSchedule,
@@ -119,6 +121,29 @@ export const otpChallenges = pgTable(
   (t) => [
     index('otp_phone_created_idx').on(t.phone, t.createdAt),
     index('otp_email_created_idx').on(t.email, t.createdAt),
+  ],
+);
+
+export const adminRequestStatus = pgEnum('admin_request_status', ['PENDING', 'APPROVED', 'REJECTED']);
+
+/** Someone asks for admin access; an existing admin approves or rejects it. */
+export const adminAccessRequests = pgTable(
+  'admin_access_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    note: text('note'),
+    status: adminRequestStatus('status').notNull().default('PENDING'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    createdAt: timestamps.createdAt,
+  },
+  (t) => [
+    index('admin_request_status_idx').on(t.status, t.createdAt),
+    // One open request per person.
+    uniqueIndex('admin_request_one_pending').on(t.userId).where(sql`status = 'PENDING'`),
   ],
 );
 

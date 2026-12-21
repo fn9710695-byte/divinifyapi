@@ -20,6 +20,7 @@ import { OrdersModule } from '../orders/orders.module';
 import { OrdersService } from '../orders/orders.service';
 import { ScholarsModule } from '../scholars/scholars.module';
 import { ScholarsService } from '../scholars/scholars.service';
+import { AdminAccessController, AdminOpsController, AdminOpsService } from './admin-ops';
 
 class ScholarDecisionDto {
   @IsIn(['APPROVE', 'REJECT', 'SUSPEND']) decision: 'APPROVE' | 'REJECT' | 'SUSPEND';
@@ -200,7 +201,7 @@ export class AdminController {
 
 @Module({
   imports: [ScholarsModule, StorefrontsModule, ListingsModule, BookingsModule, OrdersModule, GivingModule],
-  controllers: [AdminController, JobsController],
-  providers: [JobsService],
+  controllers: [AdminController, AdminOpsController, AdminAccessController, JobsController],
+  providers: [JobsService, AdminOpsService],
 })
 export class AdminModule {}

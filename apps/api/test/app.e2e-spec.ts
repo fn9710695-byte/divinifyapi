@@ -45,7 +45,7 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: url });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
   // The same embedded migrations the API applies on start-up.
-  expect(await applyMigrations(url)).toHaveLength(4);
+  expect(await applyMigrations(url)).toHaveLength(5);
   expect(await applyMigrations(url)).toHaveLength(0);
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -329,6 +329,72 @@ describe('Divinifyy API', () => {
     expect(listing.body.stock).toBe(0);
   });
 
+  it('lets an admin approve, cancel and refund orders and confirm bookings', async () => {
+    const summary = await api().get('/admin/summary').set(auth(admin)).expect(200);
+    expect(summary.body).toHaveProperty('ordersToApprove');
+    await api().get('/admin/orders').set(auth(customer)).expect(403);
+
+    // The order from the previous test is paid and accepted: refund it, stock comes back.
+    const list = await api().get('/admin/orders').set(auth(admin)).expect(200);
+    const paid = list.body.find((o: { status: string }) => o.status === 'PAID');
+    expect(paid.subOrders[0].items[0].title).toBeTruthy();
+    await api().post(`/admin/orders/${paid.id}/cancel`).set(auth(admin)).expect(409); // paid: refund instead
+    const r = await api().post(`/admin/orders/${paid.id}/refund`).set(auth(admin)).send({ note: 'Out of stock' }).expect(200);
+    expect(r.body.status).toBe('REFUNDED');
+    await api().post(`/admin/orders/${paid.id}/refund`).set(auth(admin)).expect(409);
+    expect((await api().get(`/listings/${productListingId}`).expect(200)).body.stock).toBe(2);
+
+    // A new paid order is approved by the admin.
+    const o = await api()
+      .post('/orders')
+      .set(auth(customer))
+      .send({ items: [{ listingId: productListingId, quantity: 1 }], shippingAddress: 'Somewhere in Hyderabad' })
+      .expect(201);
+    const co = await api().post('/payments/checkout').set(auth(customer)).send({ purpose: 'ORDER', referenceId: o.body.id }).expect(201);
+    await api().post('/payments/dev/capture').set(auth(customer)).send({ providerOrderId: co.body.providerOrderId }).expect(200);
+    expect((await api().post(`/admin/orders/${o.body.id}/approve`).set(auth(admin)).expect(200)).body.approved).toBe(1);
+    await api().post(`/admin/sub-orders/${o.body.subOrders[0].id}/status`).set(auth(admin)).send({ status: 'SHIPPED' }).expect(200);
+
+    // An unpaid order is cancelled and its stock released.
+    const unpaid = await api()
+      .post('/orders')
+      .set(auth(customer))
+      .send({ items: [{ listingId: productListingId, quantity: 1 }], shippingAddress: 'Somewhere in Hyderabad' })
+      .expect(201);
+    expect((await api().get(`/listings/${productListingId}`).expect(200)).body.stock).toBe(0);
+    await api().post(`/admin/orders/${unpaid.body.id}/cancel`).set(auth(admin)).expect(200);
+    expect((await api().get(`/listings/${productListingId}`).expect(200)).body.stock).toBe(1);
+
+    // A paid booking is confirmed by the admin.
+    const startsAt = new Date(Date.now() + 9 * 24 * 60 * 60 * 1000).toISOString();
+    const b = await api().post('/bookings').set(auth(customer)).send({ listingId: serviceListingId, startsAt }).expect(201);
+    const bc = await api().post('/payments/checkout').set(auth(customer)).send({ purpose: 'BOOKING', referenceId: b.body.id }).expect(201);
+    await api().post('/payments/dev/capture').set(auth(customer)).send({ providerOrderId: bc.body.providerOrderId }).expect(200);
+    const bookingsList = await api().get('/admin/bookings').set(auth(admin)).expect(200);
+    expect(bookingsList.body.find((x: { id: string }) => x.id === b.body.id).status).toBe('PAID');
+    const ok = await api().post(`/admin/bookings/${b.body.id}/approve`).set(auth(admin)).expect(200);
+    expect(ok.body.status).toBe('CONFIRMED');
+  });
+
+  it('handles admin access requests', async () => {
+    const asker = await login('+919800000060');
+    expect((await api().get('/admin-access/me').set(auth(asker)).expect(200)).body).toEqual({ isAdmin: false, request: null });
+    const req = await api().post('/admin-access/request').set(auth(asker)).send({ note: 'Masjid committee' }).expect(200);
+    const again = await api().post('/admin-access/request').set(auth(asker)).send({}).expect(200);
+    expect(again.body.id).toBe(req.body.id); // one open request at a time
+    await api().get('/admin/access-requests').set(auth(asker)).expect(403);
+
+    const queue = await api().get('/admin/access-requests').set(auth(admin)).expect(200);
+    expect(queue.body.map((x: { id: string }) => x.id)).toContain(req.body.id);
+    await api().post(`/admin/access-requests/${req.body.id}/decision`).set(auth(admin)).send({ approve: true }).expect(200);
+    await api().post(`/admin/access-requests/${req.body.id}/decision`).set(auth(admin)).send({ approve: false }).expect(409);
+
+    const fresh = await login('+919800000060');
+    await api().get('/admin/summary').set(auth(fresh)).expect(200);
+    expect((await api().get('/admin-access/me').set(auth(fresh)).expect(200)).body.isAdmin).toBe(true);
+    await api().post('/admin-access/request').set(auth(fresh)).send({}).expect(409);
+  });
+
   it('calculates Zakat and keeps Zakat money in its own fund', async () => {
     const calc = await api()
       .post('/giving/zakat/calculate')
@@ -543,6 +609,6 @@ describe('Divinifyy API', () => {
   it('creates a user only after a successful OTP', async () => {
     const db = drizzle(pool);
     const rows = await db.select().from(users);
-    expect(rows.length).toBe(8); // 5 by phone, 2 by email, 1 scholar added by email
+    expect(rows.length).toBe(9); // 6 by phone, 2 by email, 1 scholar added by email
   });
 });

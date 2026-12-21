@@ -13,6 +13,7 @@ document *Divinifyy 2.0 for Muslim users — product and system architecture*.
 | Path | What it is |
 | --- | --- |
 | `apps/api` | NestJS API: auth, scholars, storefronts, listings, bookings, orders, payments, ledger, giving, prayer times, admin |
+| `apps/admin` | Separate admin website: approve scholar requests, products, orders, bookings and admin access |
 | `apps/web` | Next.js website: five daily prayers with next-prayer countdown, monthly timetable, shop with cart and checkout, public storefronts (`/s/<slug>`), scholar search, Zakat calculator, seller dashboard (`/dashboard`) and admin panel (`/admin`) |
 | `apps/customer` | Expo (React Native) customer app skeleton: prayer times, scholars, OTP sign-in |
 | `apps/scholar` | Expo scholar app skeleton: bookings with accept, en route, start and finish codes |
@@ -190,6 +191,37 @@ These are in the architecture document but outside this first foundation:
 - Search service (OpenSearch), AI guide, analytics warehouse
 - Payouts through Razorpay Route and daily reconciliation
 - Infrastructure as code (Terraform) and deployment manifests
+
+## Admin website (`apps/admin`)
+
+A separate website just for admins, on its own address, not linked from the
+shop. Admins sign in with their email and approve:
+
+- **Hafiz and scholar requests**: approve (with police verification ticked) or reject
+- **New products** that sellers add, before they appear in the shop
+- **Orders**: approve paid orders, mark them shipped or delivered, cancel
+  unpaid ones (stock is released) or refund paid ones before they ship
+- **Bookings**: confirm paid bookings for the scholar, or refund them
+- **Admin access requests**: anyone can sign in and ask to become an admin;
+  an existing admin approves or rejects them
+
+The first admin is whoever's email is in `ADMIN_EMAILS` on the API. After that,
+admins can approve others from the site.
+
+**Deploy it on Vercel as a second project:**
+
+1. In Vercel, click **Add New → Project** and import the same GitHub repo.
+2. Set **Root Directory** to `apps/admin`. Vercel reads `apps/admin/vercel.json`
+   (Next.js, installs from the repo root).
+3. Add one environment variable: `API_ORIGIN` = your main site's address, for
+   example `https://divinifyy.vercel.app` (no `/api` at the end, no trailing slash).
+4. Deploy. Optionally add a domain such as `admin.divinifyy.com`.
+
+The admin site forwards `/api` calls to the main site, so it needs no keys or
+database settings of its own. It tells search engines not to index it.
+
+Locally: `pnpm --filter @divinifyy/admin dev` opens it on http://localhost:3100
+(it uses the API on port 4000).
 
 ## Email sign-in codes (free, with Gmail)
 

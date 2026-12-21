@@ -39,5 +39,7 @@ jobs:
           TEST_DATABASE_URL: postgresql://divinifyy:divinifyy@localhost:5432/divinifyy_test
       - name: Build web
         run: pnpm --filter @divinifyy/web build
+      - name: Build admin
+        run: pnpm --filter @divinifyy/admin build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
