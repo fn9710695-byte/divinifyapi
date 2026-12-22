@@ -45,7 +45,7 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: url });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
   // The same embedded migrations the API applies on start-up.
-  expect(await applyMigrations(url)).toHaveLength(6);
+  expect(await applyMigrations(url)).toHaveLength(7);
   expect(await applyMigrations(url)).toHaveLength(0);
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();

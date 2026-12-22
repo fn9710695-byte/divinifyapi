@@ -46,7 +46,7 @@ function useAct(notify: Notify, after: () => Promise<void> | void) {
 
 const ROLE: Record<string, string> = {
   IMAM: 'Imam', ALIM: 'Alim', ALIMAH: 'Alimah', MUFTI: 'Mufti', QARI: 'Qari', HAFIZ: 'Hafiz',
-  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor',
+  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor', SELLER: 'Seller',
 };
 
 // ---------- Overview ----------

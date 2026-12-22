@@ -8,7 +8,7 @@ import type { Notify } from './sections';
 
 const ROLE: Record<string, string> = {
   IMAM: 'Imam', ALIM: 'Alim', ALIMAH: 'Alimah', MUFTI: 'Mufti', QARI: 'Qari', HAFIZ: 'Hafiz',
-  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor',
+  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor', SELLER: 'Seller',
 };
 const PLAN: Record<string, string> = { BASIC: 'Basic (20%/15% fee)', PRO: 'Pro (₹999/month)', INSTITUTION: 'Institution (₹2,999/month)' };
 

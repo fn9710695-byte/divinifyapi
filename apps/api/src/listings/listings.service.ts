@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { ClassSchedule, ListingType, PRODUCT_CATEGORY_KEYS, ProductCategory, validateSchedule } from '@divinifyy/shared';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ClassSchedule, ListingType, PRODUCT_CATEGORY_KEYS, ProductCategory, autoApprovePartners, validateSchedule } from '@divinifyy/shared';
 import { SQL, and, desc, eq, ilike, inArray, or } from 'drizzle-orm';
 import { badRequest, forbidden, notFound } from '../common/errors';
 import { DB, Database } from '../db/db.module';
@@ -29,7 +30,17 @@ export class ListingsService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly stores: StorefrontsService,
+    @Optional() private readonly config?: ConfigService,
   ) {}
+
+  /**
+   * Status for a partner's new or changed listing. With AUTO_APPROVE_PARTNERS
+   * on it goes live at once, unless the wording needs a closer look (for
+   * example promises of cures), which still waits for an admin.
+   */
+  private statusFor(note: string | null) {
+    return autoApprovePartners(this.config?.get('AUTO_APPROVE_PARTNERS')) && !note ? ('LIVE' as const) : ('PENDING_REVIEW' as const);
+  }
 
   static validate(input: Partial<ListingInput>) {
     if (input.pricePaise !== undefined && (!Number.isSafeInteger(input.pricePaise) || input.pricePaise <= 0)) {
@@ -58,18 +69,13 @@ export class ListingsService {
     return hit ? `Contains "${hit}": outcome promises are not allowed` : null;
   }
 
-  /** New listings always start in review; nothing goes live without a check. */
   async create(userId: string, input: ListingInput) {
     ListingsService.validate(input);
     const store = await this.stores.mine(userId);
+    const note = ListingsService.needsCloserReview(input);
     const [l] = await this.db
       .insert(listings)
-      .values({
-        ...input,
-        storefrontId: store.id,
-        status: 'PENDING_REVIEW',
-        reviewNote: ListingsService.needsCloserReview(input),
-      })
+      .values({ ...input, storefrontId: store.id, status: this.statusFor(note), reviewNote: note })
       .returning();
     return l;
   }
@@ -87,9 +93,7 @@ export class ListingsService {
       .update(listings)
       .set({
         ...input,
-        ...(material
-          ? { status: 'PENDING_REVIEW' as const, reviewNote: ListingsService.needsCloserReview(input) }
-          : {}),
+        ...(material ? { status: this.statusFor(ListingsService.needsCloserReview(input)), reviewNote: ListingsService.needsCloserReview(input) } : {}),
       })
       .where(eq(listings.id, id))
       .returning();

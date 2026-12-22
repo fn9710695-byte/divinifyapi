@@ -10,3 +10,4 @@ process.env.RAZORPAY_KEY_ID = '';
 process.env.GOLD_PER_GRAM_PAISE = '760000';
 process.env.SILVER_PER_GRAM_PAISE = '9500';
 process.env.ADMIN_EMAILS = 'someone@else.test, OWNER@divinifyy.test';
+process.env.AUTO_APPROVE_PARTNERS = 'false'; // the main suite checks the review flow; partner.e2e-spec turns it on

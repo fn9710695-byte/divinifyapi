@@ -27,6 +27,7 @@ export const SCHOLAR_ROLES = [
   'QAZI',
   'TEACHER',
   'COUNSELLOR',
+  'SELLER',
 ] as const;
 export type ScholarRole = (typeof SCHOLAR_ROLES)[number];
 
@@ -60,3 +61,12 @@ export const PRAYER_METHODS = [
   'EGYPTIAN',
 ] as const;
 export type PrayerMethod = (typeof PRAYER_METHODS)[number];
+
+/**
+ * Whether new partners (sellers, teachers, hafiz) are approved straight away
+ * and their products go live without an admin check. On unless the main site
+ * sets AUTO_APPROVE_PARTNERS=false.
+ */
+export function autoApprovePartners(value: unknown): boolean {
+  return !/^(false|0|no|off)$/i.test(String(value ?? '').trim());
+}

@@ -14,7 +14,7 @@ interface Application { id: string; displayName: string; roles: string[]; city: 
 
 const ROLE_LABEL: Record<string, string> = {
   IMAM: 'Imam', ALIM: 'Alim', ALIMAH: 'Alimah', MUFTI: 'Mufti', QARI: 'Qari', HAFIZ: 'Hafiz',
-  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor',
+  QAZI: 'Qazi', TEACHER: 'Teacher', COUNSELLOR: 'Counsellor', SELLER: 'Seller',
 };
 
 /** Add a hafiz, imam or other scholar directly, already verified. */

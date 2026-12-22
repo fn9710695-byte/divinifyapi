@@ -1,0 +1,1 @@
+ALTER TYPE "public"."scholar_role" ADD VALUE 'SELLER';

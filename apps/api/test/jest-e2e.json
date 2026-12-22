@@ -3,6 +3,9 @@
   "testEnvironment": "node",
   "rootDir": ".",
   "testRegex": ".e2e-spec.ts$",
-  "setupFiles": ["<rootDir>/setup-env.ts"],
-  "testTimeout": 30000
+  "setupFiles": [
+    "<rootDir>/setup-env.ts"
+  ],
+  "testTimeout": 30000,
+  "maxWorkers": 1
 }

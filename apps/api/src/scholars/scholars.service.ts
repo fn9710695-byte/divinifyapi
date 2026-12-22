@@ -1,5 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { Faith, School, ScholarRole } from '@divinifyy/shared';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Faith, School, ScholarRole, autoApprovePartners } from '@divinifyy/shared';
 import { SQL, and, arrayContains, eq, or, sql } from 'drizzle-orm';
 import { PG, badRequest, conflict, notFound, pgCode } from '../common/errors';
 import { DB, Database } from '../db/db.module';
@@ -55,15 +56,32 @@ const publicColumns = {
 
 @Injectable()
 export class ScholarsService {
-  constructor(@Inject(DB) private readonly db: Database) {}
+  constructor(
+    @Inject(DB) private readonly db: Database,
+    @Optional() private readonly config?: ConfigService,
+  ) {}
 
+  /**
+   * Join as a seller, teacher, hafiz or scholar. With AUTO_APPROVE_PARTNERS on
+   * (the default) the profile is approved at once and the account gets the
+   * scholar role, so the partner can open a store straight away.
+   */
   async apply(userId: string, input: ApplyInput) {
+    const auto = autoApprovePartners(this.config?.get('AUTO_APPROVE_PARTNERS'));
     try {
-      const [s] = await this.db
-        .insert(scholars)
-        .values({ ...input, userId, verificationStatus: 'PENDING' })
-        .returning();
-      return s;
+      return await this.db.transaction(async (tx) => {
+        const [s] = await tx
+          .insert(scholars)
+          .values({ ...input, userId, verificationStatus: auto ? 'APPROVED' : 'PENDING' })
+          .returning();
+        if (auto) {
+          await tx
+            .update(users)
+            .set({ roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['SCHOLAR']::user_role[])))`, updatedAt: new Date() })
+            .where(eq(users.id, userId));
+        }
+        return s;
+      });
     } catch (err) {
       if (pgCode(err) === PG.UNIQUE_VIOLATION) throw conflict('You have already applied');
       throw err;

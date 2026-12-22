@@ -134,5 +134,11 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
     "statements": [
       "ALTER TABLE \"users\" ADD COLUMN \"blocked_at\" timestamp with time zone;"
     ]
+  },
+  {
+    "tag": "0006_partner_seller_role",
+    "statements": [
+      "ALTER TYPE \"public\".\"scholar_role\" ADD VALUE 'SELLER';"
+    ]
   }
 ];
