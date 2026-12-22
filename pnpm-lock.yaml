@@ -17,6 +17,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@divinifyy/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       next:
         specifier: ^16.5.0
         version: 16.5.3(@babel/core@7.29.20)(@types/node@22.20.8)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)

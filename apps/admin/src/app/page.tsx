@@ -13,6 +13,9 @@ import {
   Summary,
 } from '@/components/sections';
 import { ApiError, call, getToken, signOut, tokenRoles, when } from '@/lib/client';
+import { ProductsManage } from '@/components/manage-products';
+import { ScholarsManage, UsersManage } from '@/components/manage-people';
+import { Reports } from '@/components/manage-reports';
 
 interface Me {
   id: string;
@@ -25,20 +28,27 @@ interface Access {
   request: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string; decidedAt: string | null } | null;
 }
 
-const NAV: [Section, string, keyof Summary | null][] = [
+type Page = Section | 'm-products' | 'm-scholars' | 'm-users' | 'm-reports';
+const NAV: (string | [Page, string, keyof Summary | null])[] = [
   ['overview', 'Today', null],
-  ['scholars', 'Hafiz & scholars', 'scholarRequests'],
+  'Approvals',
+  ['scholars', 'Hafiz requests', 'scholarRequests'],
   ['products', 'New products', 'productReviews'],
   ['orders', 'Orders', 'ordersToApprove'],
   ['bookings', 'Bookings', 'bookingsToApprove'],
   ['access', 'Admin access', 'adminRequests'],
+  'Manage',
+  ['m-products', 'Products & classes', null],
+  ['m-scholars', 'Hafiz & stores', null],
+  ['m-users', 'Users & admins', null],
+  ['m-reports', 'Sales & reports', null],
 ];
 
 export default function AdminApp() {
   const [state, setState] = useState<'loading' | 'signed-out' | 'not-admin' | 'admin'>('loading');
   const [me, setMe] = useState<Me | null>(null);
   const [access, setAccess] = useState<Access | null>(null);
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSection] = useState<Page>('overview');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -95,7 +105,7 @@ export default function AdminApp() {
   }
   if (state === 'not-admin') return <RequestAccess me={me} access={access} onSignOut={leave} onChange={start} />;
 
-  const go = (s: Section) => {
+  const go = (s: Page) => {
     setNotice(null);
     setSection(s);
   };
@@ -107,7 +117,9 @@ export default function AdminApp() {
         <div className="brand">
           Divinifyy<span>Admin</span>
         </div>
-        {NAV.map(([key, label, countKey]) => {
+        {NAV.map((item) => {
+          if (typeof item === 'string') return <div key={item} className="group">{item}</div>;
+          const [key, label, countKey] = item;
           const n = countKey && summary ? summary[countKey] : null;
           return (
             <button key={key} type="button" className={`nav-item ${section === key ? 'active' : ''}`} onClick={() => go(key)}>
@@ -135,6 +147,10 @@ export default function AdminApp() {
         {section === 'orders' && <Orders {...props} />}
         {section === 'bookings' && <Bookings {...props} />}
         {section === 'access' && <AccessRequests {...props} />}
+        {section === 'm-products' && <ProductsManage notify={notify} />}
+        {section === 'm-scholars' && <ScholarsManage notify={notify} />}
+        {section === 'm-users' && me && <UsersManage notify={notify} meId={me.id} />}
+        {section === 'm-reports' && <Reports notify={notify} />}
       </main>
     </div>
   );

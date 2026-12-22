@@ -128,5 +128,11 @@ export const MIGRATIONS: { tag: string; statements: string[] }[] = [
       "CREATE INDEX \"admin_request_status_idx\" ON \"admin_access_requests\" USING btree (\"status\",\"created_at\");",
       "CREATE UNIQUE INDEX \"admin_request_one_pending\" ON \"admin_access_requests\" USING btree (\"user_id\") WHERE status = 'PENDING';"
     ]
+  },
+  {
+    "tag": "0005_user_blocking",
+    "statements": [
+      "ALTER TABLE \"users\" ADD COLUMN \"blocked_at\" timestamp with time zone;"
+    ]
   }
 ];

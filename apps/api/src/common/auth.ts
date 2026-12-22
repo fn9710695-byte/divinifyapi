@@ -1,10 +1,14 @@
 import {
   CanActivate,
   ExecutionContext,
+  Inject,
   Injectable,
   SetMetadata,
   createParamDecorator,
 } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
+import { DB, Database } from '../db/db.module';
+import { users } from '../db/schema';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { forbidden, unauthorized } from './errors';
@@ -30,13 +34,16 @@ export const CurrentUser = createParamDecorator(
 
 /**
  * Global guard: every route needs a valid bearer token unless marked @Public().
- * Role checks run after authentication.
+ * For signed-in callers the account is read from the database on each
+ * request, so a role change or a block by an admin applies straight away
+ * (not only when the token expires). Role checks run after that.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    @Inject(DB) private readonly db: Database,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -58,6 +65,14 @@ export class AuthGuard implements CanActivate {
 
     if (isPublic) return true;
     if (!req.user) throw unauthorized();
+
+    const [account] = await this.db
+      .select({ roles: users.roles, blockedAt: users.blockedAt })
+      .from(users)
+      .where(eq(users.id, req.user.id));
+    if (!account) throw unauthorized('This account no longer exists');
+    if (account.blockedAt) throw forbidden('This account has been blocked. Please contact support.');
+    req.user.roles = account.roles as Role[];
 
     const roles = this.reflector.getAllAndOverride<Role[]>(ROLES_KEY, targets);
     if (roles?.length && !roles.some((r) => req.user.roles.includes(r))) {

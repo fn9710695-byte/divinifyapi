@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { createHmac, randomInt, timingSafeEqual } from 'crypto';
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
-import { DomainError, badRequest, tooMany, unauthorized, unavailable } from '../common/errors';
+import { DomainError, badRequest, forbidden, tooMany, unauthorized, unavailable } from '../common/errors';
 import { DB, Database } from '../db/db.module';
 import { otpChallenges, users } from '../db/schema';
 import { EMAIL_SENDER, EmailSender } from './email';
@@ -132,6 +132,7 @@ export class AuthService {
             .onConflictDoUpdate({ target: users.email, set: { updatedAt: new Date() } })
             .returning();
 
+    if (user.blockedAt) throw forbidden('This account has been blocked. Please contact support.');
     const signedIn = (await this.promoteIfListedAdmin(to, user)) ?? user;
     const accessToken = await this.jwt.signAsync({ sub: signedIn.id, roles: signedIn.roles });
     return {

@@ -90,3 +90,32 @@ export const STATUS: Record<string, string> = {
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
 };
+
+/** Downloads a file from the API (sent with the sign-in token) and saves it. */
+export async function download(path: string, filename: string) {
+  const token = getToken();
+  const res = await fetch(`/api${path}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, data.message ?? `Download failed (${res.status})`);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** "₹1,299.50" typed by an admin → 129950 paise; null if it isn't a price. */
+export function toPaise(text: string): number | null {
+  const n = Number(String(text).replace(/[₹,\s]/g, ''));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) : null;
+}
+
+/** Today in India, as YYYY-MM-DD, optionally some days back. */
+export function indiaDate(daysBack = 0): string {
+  return new Date(Date.now() + 5.5 * 3_600_000 - daysBack * 86_400_000).toISOString().slice(0, 10);
+}

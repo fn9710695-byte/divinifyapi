@@ -102,6 +102,8 @@ export const users = pgTable('users', {
   language: text('language').notNull().default('en'),
   /** Preferred gender of scholars and teachers, for classes and home visits. */
   scholarGenderPref: gender('scholar_gender_pref'),
+  /** Set by an admin to stop this account signing in or using the API. */
+  blockedAt: timestamp('blocked_at', { withTimezone: true }),
   ...timestamps,
 });
 

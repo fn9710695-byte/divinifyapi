@@ -101,3 +101,28 @@ label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
   .side .who { width: 100%; }
   .content { padding: 20px 16px 48px; }
 }
+
+/* Management screens */
+.toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.toolbar input[type=search] { max-width: 320px; }
+.toolbar select { width: auto; }
+select { font: inherit; font-size: 15px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.form { display: grid; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.form.top { margin-top: 0; padding-top: 0; border-top: 0; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.checks label { font-weight: 500; display: flex; gap: 6px; align-items: center; }
+.checks input { width: auto; }
+.pager { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 14px; }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th, .table td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.table th { color: var(--muted); font-weight: 600; font-size: 13px; }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.kpi b { font-size: 28px; }
+.chart { width: 100%; height: auto; display: block; }
+.legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.side .group { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #7f978b; padding: 14px 12px 4px; }
+
+.stats .card.kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.stats .card.kpi b { font-size: 26px; line-height: 1.1; }

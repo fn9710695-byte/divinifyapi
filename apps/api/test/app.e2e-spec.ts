@@ -45,7 +45,7 @@ beforeAll(async () => {
   pool = new Pool({ connectionString: url });
   await pool.query('DROP SCHEMA IF EXISTS public CASCADE; DROP SCHEMA IF EXISTS drizzle CASCADE; CREATE SCHEMA public;');
   // The same embedded migrations the API applies on start-up.
-  expect(await applyMigrations(url)).toHaveLength(5);
+  expect(await applyMigrations(url)).toHaveLength(6);
   expect(await applyMigrations(url)).toHaveLength(0);
 
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -395,6 +395,51 @@ describe('Divinifyy API', () => {
     await api().post('/admin-access/request').set(auth(fresh)).send({}).expect(409);
   });
 
+  it('lets an admin manage products, scholars, users and see reports', async () => {
+    await api().get('/admin/manage/listings').set(auth(customer)).expect(403);
+    const list = await api().get('/admin/manage/listings?q=a').set(auth(admin)).expect(200);
+    expect(list.body.total).toBeGreaterThan(0);
+    const product = (await api().get('/admin/manage/listings?type=PHYSICAL').set(auth(admin)).expect(200)).body.rows[0];
+    const edited = await api().patch(`/admin/manage/listings/${product.id}`).set(auth(admin)).send({ pricePaise: 12345, stock: 9 }).expect(200);
+    expect(edited.body).toMatchObject({ pricePaise: 12345, stock: 9, status: product.status });
+    await api().patch(`/admin/manage/listings/${product.id}`).set(auth(admin)).send({ pricePaise: -5 }).expect(400);
+    await api().patch(`/admin/manage/listings/${product.id}`).set(auth(admin)).send({ status: 'ARCHIVED' }).expect(200);
+    // An ordered product is archived, not deleted.
+    expect((await api().delete(`/admin/manage/listings/${productListingId}`).set(auth(admin)).expect(200)).body.result).toBe('ARCHIVED');
+
+    const scholarsList = await api().get('/admin/manage/scholars').set(auth(admin)).expect(200);
+    const sch = scholarsList.body.rows[0];
+    await api().patch(`/admin/manage/scholars/${sch.id}`).set(auth(admin)).send({ city: 'Mysuru', verificationStatus: 'SUSPENDED' }).expect(200);
+    if (sch.store) await api().patch(`/admin/manage/storefronts/${sch.store.id}`).set(auth(admin)).send({ tagline: 'Updated by admin' }).expect(200);
+
+    // Users: roles and blocking take effect at once, and the last admin is protected.
+    const target = await login('+919800000071');
+    const me = (await api().get('/me').set(auth(target)).expect(200)).body;
+    const adminUser = (await api().get('/me').set(auth(admin)).expect(200)).body;
+    await api().post(`/admin/manage/users/${adminUser.id}/block`).set(auth(admin)).send({ blocked: true }).expect(400);
+    await api().post(`/admin/manage/users/${me.id}/roles`).set(auth(admin)).send({ roles: ['ADMIN'] }).expect(200);
+    await api().get('/admin/summary').set(auth(target)).expect(200); // same token, new role
+    await api().post(`/admin/manage/users/${me.id}/roles`).set(auth(admin)).send({ roles: [] }).expect(200);
+    await api().get('/admin/summary').set(auth(target)).expect(403);
+    await api().post(`/admin/manage/users/${me.id}/block`).set(auth(admin)).send({ blocked: true }).expect(200);
+    await api().get('/me').set(auth(target)).expect(403);
+    const code = (await api().post('/auth/otp/request').send({ phone: '+919800000071' }).expect(200)).body.devCode;
+    await api().post('/auth/otp/verify').send({ phone: '+919800000071', code }).expect(403);
+    await api().post(`/admin/manage/users/${me.id}/block`).set(auth(admin)).send({ blocked: false }).expect(200);
+    await api().get('/me').set(auth(target)).expect(200);
+    const found = await api().get('/admin/manage/users?q=9800000071').set(auth(admin)).expect(200);
+    expect(found.body.rows[0].id).toBe(me.id);
+
+    const today = new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+    const rep = await api().get(`/admin/manage/reports?from=2026-01-01&to=${today}`).set(auth(admin)).expect(200);
+    expect(rep.body.totals.orders).toBeGreaterThan(0);
+    expect(rep.body.days.at(-1).day).toBe(today);
+    const csv = await api().get(`/admin/manage/reports/orders.csv?from=2026-01-01&to=${today}`).set(auth(admin)).expect(200);
+    expect(csv.headers['content-type']).toMatch(/text\/csv/);
+    expect(csv.text).toContain('Total (₹)');
+    await api().get(`/admin/manage/reports?from=${today}&to=2026-01-01`).set(auth(admin)).expect(400);
+  });
+
   it('calculates Zakat and keeps Zakat money in its own fund', async () => {
     const calc = await api()
       .post('/giving/zakat/calculate')
@@ -609,6 +654,6 @@ describe('Divinifyy API', () => {
   it('creates a user only after a successful OTP', async () => {
     const db = drizzle(pool);
     const rows = await db.select().from(users);
-    expect(rows.length).toBe(9); // 6 by phone, 2 by email, 1 scholar added by email
+    expect(rows.length).toBe(10); // 7 by phone, 2 by email, 1 scholar added by email
   });
 });
