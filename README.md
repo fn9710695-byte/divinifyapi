@@ -67,6 +67,7 @@ service binding.
    | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Gmail address and app password that send sign-in codes by email (see "Email sign-in codes" below) |
    | `EMAIL_FROM_NAME` | Name shown as the sender of those emails (default `Divinifyy`) |
    | `ADMIN_EMAILS` | Your email (comma-separate several). These accounts become admins when they sign in at `/admin` |
+   | `AUTO_APPROVE_PARTNERS` | Optional. Leave unset (or `true`) so new sellers, teachers and hafiz are approved at once and their products go live; set `false` to review them first. Home visits still need an admin to confirm police verification |
    | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Razorpay test keys, then live keys |
    | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | Optional: SMS codes. Without them phone sign-in is off and people sign in by email |
    | `APP_ENV` | Leave empty until the real launch, then `production` |
