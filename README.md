@@ -223,6 +223,22 @@ database settings of its own. It tells search engines not to index it.
 Locally: `pnpm --filter @divinifyy/admin dev` opens it on http://localhost:3100
 (it uses the API on port 4000).
 
+## Email sign-in codes with an email service (recommended)
+
+Gmail often blocks sign-ins from hosting servers, because each request comes
+from a new place. An email service made for apps is more reliable. Any service
+with SMTP works; Brevo's free plan allows 300 emails a day.
+
+1. Sign up at brevo.com (free).
+2. Under **Senders, domains & dedicated IPs → Senders**, add and verify the
+   address the codes should come from.
+3. Under **SMTP & API → SMTP**, note the login and create an SMTP key.
+4. In Vercel add: `SMTP_HOST` = `smtp-relay.brevo.com`, `SMTP_PORT` = `587`,
+   `SMTP_USER` = the SMTP login, `SMTP_PASS` = the SMTP key, `EMAIL_FROM` = the
+   verified sender address. Redeploy.
+
+When these are set they are used instead of Gmail.
+
 ## Email sign-in codes (free, with Gmail)
 
 People can sign in with a 6-digit code sent to their email, so you don't need

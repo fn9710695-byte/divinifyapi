@@ -15,9 +15,9 @@ export function validateEnv(env: Record<string, unknown>) {
     throw new Error('OTP_DEV_MODE must be off in production');
   }
   const sms = env.MSG91_AUTH_KEY && env.MSG91_OTP_TEMPLATE_ID;
-  const mail = env.GMAIL_USER && env.GMAIL_APP_PASSWORD;
+  const mail = (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) || (env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS && env.EMAIL_FROM);
   if (live && !sms && !mail) {
-    throw new Error('Set up a sign-in method for production: Gmail (GMAIL_USER, GMAIL_APP_PASSWORD) or MSG91');
+    throw new Error('Set up a sign-in method for production: an email service (SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM), Gmail (GMAIL_USER, GMAIL_APP_PASSWORD) or MSG91');
   }
   if (live && !env.RAZORPAY_KEY_ID) {
     throw new Error('Razorpay keys are required in production');

@@ -5,7 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthGuard } from '../common/auth';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { DevEmailSender, DisabledEmailSender, EMAIL_SENDER, GmailEmailSender } from './email';
+import { DevEmailSender, DisabledEmailSender, EMAIL_SENDER, SmtpEmailSender, gmailSettings } from './email';
 import { DevSmsSender, DisabledSmsSender, Msg91SmsSender, SMS_SENDER } from './sms';
 
 @Global()
@@ -38,12 +38,28 @@ import { DevSmsSender, DisabledSmsSender, Msg91SmsSender, SMS_SENDER } from './s
     {
       provide: EMAIL_SENDER,
       inject: [ConfigService],
-      // Real email once a Gmail account and app password are set; logged
-      // codes in test mode; else off.
+      // An email service (SMTP_*) comes first, then Gmail; test mode logs
+      // codes; with neither, email sign-in is off.
       useFactory: (config: ConfigService) => {
+        const fromName = config.get<string>('EMAIL_FROM_NAME') || 'Divinifyy';
+        const host = config.get<string>('SMTP_HOST');
+        const smtpUser = config.get<string>('SMTP_USER');
+        const smtpPass = config.get<string>('SMTP_PASS');
+        const from = config.get<string>('EMAIL_FROM');
+        if (host && smtpUser && smtpPass && from) {
+          return new SmtpEmailSender({
+            label: 'the email service',
+            host,
+            port: Number(config.get('SMTP_PORT') || 587),
+            user: smtpUser,
+            pass: smtpPass,
+            from,
+            fromName,
+          });
+        }
         const user = config.get<string>('GMAIL_USER');
         const pass = config.get<string>('GMAIL_APP_PASSWORD');
-        if (user && pass) return new GmailEmailSender(user, pass, config.get('EMAIL_FROM_NAME', 'Divinifyy'));
+        if (user && pass) return new SmtpEmailSender(gmailSettings(user, pass, fromName));
         return config.get('OTP_DEV_MODE') === 'true' ? new DevEmailSender() : new DisabledEmailSender();
       },
     },

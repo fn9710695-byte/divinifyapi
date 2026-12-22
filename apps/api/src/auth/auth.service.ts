@@ -171,19 +171,26 @@ export class AuthService {
  * can tell what to fix without reading server logs. Never includes secrets.
  */
 export function sendFailureHint(err: unknown): string {
-  const e = err as { code?: string; responseCode?: number; message?: string };
+  const e = err as { code?: string; responseCode?: number; message?: string; provider?: string };
+  const who = e.provider ?? 'Gmail';
+  const gmail = who === 'Gmail';
   const text = `${e.code ?? ''} ${e.responseCode ?? ''} ${e.message ?? ''}`;
-  if (/534|Application-specific password required/i.test(text)) {
+  if (gmail && /534|Application-specific password required/i.test(text)) {
     return " (Reason: Gmail wants an app password. GMAIL_APP_PASSWORD looks like a normal Gmail password: create an app password at myaccount.google.com/apppasswords.)";
   }
-  if (/EAUTH|535|Username and Password not accepted/i.test(text)) {
-    return ' (Reason: Gmail rejected the sign-in. Check GMAIL_USER is the full address and GMAIL_APP_PASSWORD is a current app password from that same account.)';
+  if (/EAUTH|535|Username and Password not accepted|authentication failed/i.test(text)) {
+    return gmail
+      ? ' (Reason: Gmail rejected the sign-in. Check GMAIL_USER is the full address and GMAIL_APP_PASSWORD is a current app password from that same account.)'
+      : ' (Reason: the email service rejected the login. Check SMTP_USER and SMTP_PASS.)';
   }
   if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ENOTFOUND|ESOCKET|timeout/i.test(text)) {
-    return " (Reason: the server couldn't connect to Gmail.)";
+    return ` (Reason: the server couldn't connect to ${who}.${gmail ? '' : ' Check SMTP_HOST and SMTP_PORT.'})`;
+  }
+  if (/sender|not.*(verified|authori[sz]ed)|from address/i.test(text)) {
+    return ` (Reason: ${who} doesn't accept the sender address. Verify EMAIL_FROM with the email service.)`;
   }
   if (/550|552|554|quota|limit|rate/i.test(text)) {
-    return ' (Reason: Gmail is refusing to send more emails right now, likely a daily limit.)';
+    return ` (Reason: ${who} is refusing to send more emails right now, likely a daily limit.)`;
   }
   if (/EENVELOPE|recipient|invalid.*address/i.test(text)) {
     return ' (Reason: the email address was not accepted.)';

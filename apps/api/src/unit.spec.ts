@@ -192,6 +192,10 @@ describe('email send failure hints', () => {
   it('explains a connection problem', () => {
     expect(sendFailureHint(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))).toMatch(/connect to Gmail/);
   });
+  it('names the email service and its settings', () => {
+    const h = sendFailureHint(Object.assign(new Error('535 Authentication failed'), { code: 'EAUTH', provider: 'the email service' }));
+    expect(h).toMatch(/SMTP_USER and SMTP_PASS/);
+  });
   it('says nothing for unknown errors', () => {
     expect(sendFailureHint(new Error('something else'))).toBe('');
   });

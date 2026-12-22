@@ -23,26 +23,39 @@ export class DisabledEmailSender implements EmailSender {
   }
 }
 
+const clean = (v: string) => v.trim().replace(/^['"]+|['"]+$/g, '').trim();
+
+export interface SmtpSettings {
+  /** Shown in messages about failures, e.g. "Gmail" or "the email service". */
+  label: string;
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  /** The address the codes come from; must be allowed by the provider. */
+  from: string;
+  fromName: string;
+}
+
 /**
- * Sends sign-in codes from a Gmail or Google Workspace account over SMTP,
- * using an app password (not the account's real password). Free, but Google
- * caps how many messages one account may send a day, so move to a
- * transactional email service as sign-ins grow.
+ * Sends sign-in codes over SMTP. Works with any email service that offers
+ * SMTP (Brevo, Mailjet, Resend, Zoho, Amazon SES) and with Gmail using an app
+ * password.
  */
-export class GmailEmailSender implements EmailSender {
+export class SmtpEmailSender implements EmailSender {
   private readonly transport: Transporter;
+  private readonly from: string;
+  readonly label: string;
 
-  private readonly user: string;
-
-  constructor(user: string, appPassword: string, private readonly fromName: string) {
-    // Forgive copy-paste slips: surrounding quotes, spaces and line breaks.
-    const clean = (v: string) => v.trim().replace(/^['"]+|['"]+$/g, '').trim();
-    this.user = clean(user);
+  constructor(private readonly settings: SmtpSettings) {
+    this.label = settings.label;
+    this.from = clean(settings.from);
     this.transport = createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: { user: this.user, pass: clean(appPassword).replace(/\s+/g, '') },
+      host: clean(settings.host),
+      port: settings.port,
+      secure: settings.port === 465, // 587 and 2525 upgrade to TLS after connecting
+      requireTLS: settings.port !== 465,
+      auth: { user: clean(settings.user), pass: clean(settings.pass) },
       // Fail fast inside a serverless function instead of hanging.
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
@@ -51,20 +64,37 @@ export class GmailEmailSender implements EmailSender {
   }
 
   async sendOtp(email: string, code: string, ttlMinutes: number) {
-    await this.transport.sendMail({
-      from: { name: this.fromName, address: this.user },
-      to: email,
-      subject: `${code} is your ${this.fromName} sign-in code`,
-      text:
-        `Assalamu alaikum,\n\nYour ${this.fromName} sign-in code is ${code}.\n` +
-        `It expires in ${ttlMinutes} minutes. Don't share it with anyone.\n\n` +
-        `If you didn't ask for this code, you can ignore this email.`,
-      html:
-        `<p>Assalamu alaikum,</p>` +
-        `<p>Your ${this.fromName} sign-in code is</p>` +
-        `<p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p>` +
-        `<p>It expires in ${ttlMinutes} minutes. Don't share it with anyone.</p>` +
-        `<p style="color:#666">If you didn't ask for this code, you can ignore this email.</p>`,
-    });
+    const name = this.settings.fromName;
+    try {
+      await this.transport.sendMail({
+        from: { name, address: this.from },
+        to: email,
+        subject: `${code} is your ${name} sign-in code`,
+        text:
+          `Assalamu alaikum,\n\nYour ${name} sign-in code is ${code}.\n` +
+          `It expires in ${ttlMinutes} minutes. Don't share it with anyone.\n\n` +
+          `If you didn't ask for this code, you can ignore this email.`,
+        html:
+          `<p>Assalamu alaikum,</p>` +
+          `<p>Your ${name} sign-in code is</p>` +
+          `<p style="font-size:28px;font-weight:700;letter-spacing:6px;margin:8px 0">${code}</p>` +
+          `<p>It expires in ${ttlMinutes} minutes. Don't share it with anyone.</p>` +
+          `<p style="color:#666">If you didn't ask for this code, you can ignore this email.</p>`,
+      });
+    } catch (err) {
+      // Lets the error message name the right service.
+      throw Object.assign(err as Error, { provider: this.label });
+    }
   }
 }
+
+/** Gmail or Google Workspace with an app password (not the account password). */
+export const gmailSettings = (user: string, appPassword: string, fromName: string): SmtpSettings => ({
+  label: 'Gmail',
+  host: 'smtp.gmail.com',
+  port: 465,
+  user,
+  pass: clean(appPassword).replace(/\s+/g, ''),
+  from: user,
+  fromName,
+});
