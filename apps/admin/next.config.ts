@@ -6,7 +6,22 @@ import type { NextConfig } from 'next';
  * (the main site's address, e.g. https://divinifyy.vercel.app), so the
  * browser never calls another domain and no CORS set-up is needed.
  */
-const apiOrigin = (process.env.API_ORIGIN ?? 'http://localhost:4000').replace(/\/+$/, '');
+function readApiOrigin(): string {
+  const raw = (process.env.API_ORIGIN ?? '').trim().replace(/^["']|["']$/g, '');
+  if (!raw) {
+    if (process.env.VERCEL) {
+      throw new Error(
+        'API_ORIGIN is not set. In Vercel, open this admin project > Settings > Environment Variables, ' +
+          'add API_ORIGIN = your main site address (for example https://divinifyapi-3nm2.vercel.app), then redeploy.',
+      );
+    }
+    return 'http://localhost:4000';
+  }
+  // Accept "site.vercel.app", "https://site.vercel.app/", or ".../api" alike.
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  return withScheme.replace(/\/+$/, '').replace(/\/api$/i, '');
+}
+const apiOrigin = readApiOrigin();
 
 const config: NextConfig = {
   transpilePackages: ['@divinifyy/shared'],
