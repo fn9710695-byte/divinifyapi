@@ -12,7 +12,7 @@ import {
   Section,
   Summary,
 } from '@/components/sections';
-import { ApiError, call, getToken, signOut, tokenRoles, when } from '@/lib/client';
+import { ApiError, call, getToken, signOut, when } from '@/lib/client';
 import { ProductsManage } from '@/components/manage-products';
 import { ScholarsManage, UsersManage } from '@/components/manage-people';
 import { Reports } from '@/components/manage-reports';
@@ -26,6 +26,7 @@ interface Me {
 interface Access {
   isAdmin: boolean;
   request: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; createdAt: string; decidedAt: string | null } | null;
+  adminListSet?: boolean;
 }
 
 type Page = Section | 'm-products' | 'm-scholars' | 'm-users' | 'm-reports';
@@ -69,12 +70,6 @@ export default function AdminApp() {
     if (!getToken()) return setState('signed-out');
     try {
       const [user, acc] = await Promise.all([call<Me>('/me'), call<Access>('/admin-access/me')]);
-      if (acc.isAdmin && !tokenRoles().includes('ADMIN')) {
-        // Approved since this sign-in: a fresh sign-in picks up the admin role.
-        signOut();
-        setNotice({ text: 'Your admin access is approved. Sign in once more to open the dashboard.' });
-        return setState('signed-out');
-      }
       setMe(user);
       setAccess(acc);
       setState(acc.isAdmin ? 'admin' : 'not-admin');
@@ -194,6 +189,12 @@ function RequestAccess({
         <p>
           You&apos;re signed in as <b>{me?.email ?? me?.phone}</b>, but this account isn&apos;t an admin yet.
         </p>
+        <p className="notice">
+          {access?.adminListSet === false
+            ? 'The main site has no ADMIN_EMAILS setting yet. In Vercel, add ADMIN_EMAILS (your email) to the main site project, redeploy it, then press Refresh.'
+            : `If you're the owner, check that ${me?.email ?? 'this email'} is typed exactly the same in ADMIN_EMAILS on the main site project, redeploy it, then press Refresh.`}
+        </p>
+        {req?.status !== 'PENDING' && <button type="button" className="ghost" onClick={onChange}>Refresh</button>}
         {req?.status === 'PENDING' ? (
           <>
             <p className="notice">

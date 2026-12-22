@@ -200,3 +200,16 @@ describe('email send failure hints', () => {
     expect(sendFailureHint(new Error('something else'))).toBe('');
   });
 });
+
+describe('listedAdmins', () => {
+  // Imported lazily so the rest of this file doesn't need the auth module.
+  const { listedAdmins } = require('./auth/auth.service') as typeof import('./auth/auth.service');
+  it('accepts the list however it was typed into Vercel', () => {
+    expect(listedAdmins(' "Owner@Gmail.com" ; second@x.in\nthird@y.org, ', 'email')).toEqual([
+      'owner@gmail.com',
+      'second@x.in',
+      'third@y.org',
+    ]);
+    expect(listedAdmins(undefined, 'email')).toEqual([]);
+  });
+});

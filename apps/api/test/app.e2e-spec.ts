@@ -378,7 +378,7 @@ describe('Divinifyy API', () => {
 
   it('handles admin access requests', async () => {
     const asker = await login('+919800000060');
-    expect((await api().get('/admin-access/me').set(auth(asker)).expect(200)).body).toEqual({ isAdmin: false, request: null });
+    expect((await api().get('/admin-access/me').set(auth(asker)).expect(200)).body).toEqual({ isAdmin: false, request: null, adminListSet: true });
     const req = await api().post('/admin-access/request').set(auth(asker)).send({ note: 'Masjid committee' }).expect(200);
     const again = await api().post('/admin-access/request').set(auth(asker)).send({}).expect(200);
     expect(again.body.id).toBe(req.body.id); // one open request at a time

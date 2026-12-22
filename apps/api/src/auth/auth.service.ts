@@ -19,6 +19,19 @@ export type Destination = { kind: 'phone'; value: string } | { kind: 'email'; va
 
 export const normaliseEmail = (email: string) => email.trim().toLowerCase();
 
+/**
+ * The addresses in ADMIN_EMAILS (or numbers in ADMIN_PHONES). Forgiving about
+ * how the list was typed into Vercel: commas, semicolons, spaces or new lines
+ * between entries, and stray quotes, all work.
+ */
+export function listedAdmins(raw: unknown, kind: 'email' | 'phone'): string[] {
+  return String(raw ?? '')
+    .split(/[,;\s]+/)
+    .map((v) => v.replace(/^["'<]+|["'>]+$/g, ''))
+    .map((v) => (kind === 'email' ? normaliseEmail(v) : v.trim()))
+    .filter(Boolean);
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -149,10 +162,7 @@ export class AuthService {
   private async promoteIfListedAdmin(to: Destination, user: typeof users.$inferSelect) {
     if (user.roles.includes('ADMIN')) return null;
     const key = to.kind === 'email' ? 'ADMIN_EMAILS' : 'ADMIN_PHONES';
-    const listed = String(this.config.get(key) ?? '')
-      .split(',')
-      .map((v) => (to.kind === 'email' ? normaliseEmail(v) : v.trim()))
-      .filter(Boolean);
+    const listed = listedAdmins(this.config.get(key), to.kind);
     if (!listed.includes(to.value)) return null;
     const [promoted] = await this.db
       .update(users)

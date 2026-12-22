@@ -3,6 +3,8 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import { listedAdmins } from '../auth/auth.service';
 import { AuthUser, CurrentUser, Roles } from '../common/auth';
 import { PG, conflict, notFound, pgCode } from '../common/errors';
 import { DB, Database } from '../db/db.module';
@@ -57,19 +59,34 @@ export class AdminOpsService {
     private readonly ledger: LedgerService,
     private readonly razorpay: RazorpayClient,
     private readonly bookingsService: BookingsService,
+    private readonly config: ConfigService,
   ) {}
 
   // ---------- Admin access requests ----------
 
+  /**
+   * Whether this account is an admin. Also re-checks ADMIN_EMAILS/ADMIN_PHONES,
+   * so adding someone to the list works without them signing in again.
+   */
   async myAccess(userId: string) {
-    const [u] = await this.db.select({ roles: users.roles }).from(users).where(eq(users.id, userId));
+    let [u] = await this.db.select({ roles: users.roles, email: users.email, phone: users.phone }).from(users).where(eq(users.id, userId));
+    const emails = listedAdmins(this.config.get('ADMIN_EMAILS'), 'email');
+    const phones = listedAdmins(this.config.get('ADMIN_PHONES'), 'phone');
+    if (u && !u.roles.includes('ADMIN') && ((u.email && emails.includes(u.email)) || (u.phone && phones.includes(u.phone)))) {
+      [u] = await this.db
+        .update(users)
+        .set({ roles: sql`(SELECT ARRAY(SELECT DISTINCT unnest(${users.roles} || ARRAY['ADMIN']::user_role[])))`, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning({ roles: users.roles, email: users.email, phone: users.phone });
+    }
     const [latest] = await this.db
       .select()
       .from(adminAccessRequests)
       .where(eq(adminAccessRequests.userId, userId))
       .orderBy(desc(adminAccessRequests.createdAt))
       .limit(1);
-    return { isAdmin: !!u?.roles.includes('ADMIN'), request: latest ?? null };
+    // adminListSet lets the sign-in page say whether ADMIN_EMAILS reached the server at all.
+    return { isAdmin: !!u?.roles.includes('ADMIN'), request: latest ?? null, adminListSet: emails.length + phones.length > 0 };
   }
 
   async requestAccess(userId: string, note?: string) {
