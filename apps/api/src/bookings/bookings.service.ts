@@ -11,7 +11,7 @@ import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import { AuthUser } from '../common/auth';
 import { PG, badRequest, conflict, forbidden, notFound, pgCode } from '../common/errors';
 import { DB, Database, Tx } from '../db/db.module';
-import { bookingEvents, bookings, payments, scholars } from '../db/schema';
+import { bookingEvents, bookings, listings, payments, scholars, users } from '../db/schema';
 import { Accounts, LedgerService } from '../ledger/ledger.service';
 import { ListingsService } from '../listings/listings.service';
 import { RazorpayClient } from '../payments/razorpay.client';
@@ -155,12 +155,15 @@ export class BookingsService {
   async forScholarUser(userId: string) {
     const [s] = await this.db.select().from(scholars).where(eq(scholars.userId, userId));
     if (!s) throw notFound('Scholar profile');
+    // With the service name, and the customer's name and phone for arranging the visit.
     const rows = await this.db
-      .select()
+      .select({ b: bookings, listingTitle: listings.title, listingType: listings.type, customerName: users.name, customerPhone: users.phone })
       .from(bookings)
+      .innerJoin(listings, eq(listings.id, bookings.listingId))
+      .innerJoin(users, eq(users.id, bookings.customerId))
       .where(eq(bookings.scholarId, s.id))
       .orderBy(desc(bookings.startsAt));
-    return rows.map((b) => this.view(b, 'SCHOLAR'));
+    return rows.map(({ b, ...extra }) => ({ ...this.view(b, 'SCHOLAR'), ...extra }));
   }
 
   private async actorFor(b: typeof bookings.$inferSelect, user: AuthUser): Promise<Actor> {

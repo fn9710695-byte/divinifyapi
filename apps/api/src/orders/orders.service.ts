@@ -3,7 +3,7 @@ import { SellerPlan, splitCommission } from '@divinifyy/shared';
 import { and, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { DB, Database, Tx } from '../db/db.module';
-import { listings, orderItems, orders, scholars, storefronts, subOrders } from '../db/schema';
+import { listings, orderItems, orders, scholars, storefronts, subOrders, users } from '../db/schema';
 import { Accounts, LedgerService } from '../ledger/ledger.service';
 
 export interface CartItem {
@@ -198,13 +198,37 @@ export class OrdersService {
     return row.id;
   }
 
+  /**
+   * The seller's part of each order, with what to pack and where to send it.
+   * Customer contact is limited to the name and phone needed for delivery.
+   */
   async forSeller(userId: string) {
     const storeId = await this.storeIdForUser(userId);
-    return this.db
-      .select()
+    const rows = await this.db
+      .select({
+        sub: subOrders,
+        shippingAddress: orders.shippingAddress,
+        customerName: users.name,
+        customerPhone: users.phone,
+      })
       .from(subOrders)
+      .innerJoin(orders, eq(orders.id, subOrders.orderId))
+      .innerJoin(users, eq(users.id, orders.customerId))
       .where(eq(subOrders.storefrontId, storeId))
       .orderBy(desc(subOrders.createdAt));
+    const items = rows.length
+      ? await this.db
+          .select({ subOrderId: orderItems.subOrderId, title: orderItems.title, quantity: orderItems.quantity, unitPricePaise: orderItems.unitPricePaise })
+          .from(orderItems)
+          .where(inArray(orderItems.subOrderId, rows.map((r) => r.sub.id)))
+      : [];
+    return rows.map((r) => ({
+      ...r.sub,
+      shippingAddress: r.shippingAddress,
+      customerName: r.customerName,
+      customerPhone: r.customerPhone,
+      items: items.filter((i) => i.subOrderId === r.sub.id).map(({ subOrderId: _id, ...i }) => i),
+    }));
   }
 
   private static readonly SELLER_FLOW: Record<string, string[]> = {
