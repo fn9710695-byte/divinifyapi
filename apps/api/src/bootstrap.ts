@@ -21,6 +21,11 @@ export function createApp(app: INestApplication) {
     .setVersion('0.1.0')
     .addBearerAuth()
     .build();
-  SwaggerModule.setup(prefix ? `${prefix}/docs` : 'docs', app, SwaggerModule.createDocument(app, docs));
+  try {
+    SwaggerModule.setup(prefix ? `${prefix}/docs` : 'docs', app, SwaggerModule.createDocument(app, docs));
+  } catch (err) {
+    // The docs page is a nice-to-have: never let it stop the API from starting.
+    console.warn(`API docs page not available: ${(err as Error).message}`);
+  }
   return app;
 }

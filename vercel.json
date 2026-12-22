@@ -4,9 +4,9 @@
     "api": {
       "root": "apps/api/",
       "framework": "nestjs",
-      "entrypoint": "src/main.ts",
+      "entrypoint": "src/vercel.cjs",
       "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
-      "buildCommand": "cd ../.. && pnpm --filter @divinifyy/shared build"
+      "buildCommand": "cd ../.. && pnpm --filter @divinifyy/shared build && pnpm --filter @divinifyy/api build:vercel"
     },
     "web": {
       "root": "apps/web/",
@@ -14,13 +14,33 @@
       "installCommand": "cd ../.. && pnpm install --frozen-lockfile",
       "buildCommand": "cd ../.. && pnpm --filter @divinifyy/shared build && pnpm --filter @divinifyy/web build",
       "bindings": [
-        { "type": "service", "service": "api", "format": "url", "env": "API_INTERNAL_URL" }
+        {
+          "type": "service",
+          "service": "api",
+          "format": "url",
+          "env": "API_INTERNAL_URL"
+        }
       ]
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": { "service": "api" } },
-    { "source": "/api", "destination": { "service": "api" } },
-    { "source": "/(.*)", "destination": { "service": "web" } }
+    {
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/api",
+      "destination": {
+        "service": "api"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "web"
+      }
+    }
   ]
 }

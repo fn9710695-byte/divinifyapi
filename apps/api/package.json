@@ -13,7 +13,9 @@
     "db:migrate": "node dist/db/migrate.js",
     "db:seed": "ts-node src/db/seed.ts",
     "db:migrate:src": "ts-node -e \"require('./src/db/auto-setup').applyMigrations(process.env.DATABASE_URL).then(a=>console.log('Applied:', a.length ? a.join(', ') : 'nothing new'))\"",
-    "db:seed:catalogue": "ts-node src/db/seed-catalogue.ts"
+    "db:seed:catalogue": "ts-node src/db/seed-catalogue.ts",
+    "bundle": "node scripts/bundle.mjs",
+    "build:vercel": "node scripts/embed-migrations.mjs && tsc -p tsconfig.build.json --outDir .vercel-build && node scripts/bundle.mjs .vercel-build/main.js && rm -rf .vercel-build dist"
   },
   "dependencies": {
     "@divinifyy/shared": "workspace:*",
@@ -43,6 +45,7 @@
     "@types/pg": "^8.11.10",
     "@types/supertest": "^6.0.2",
     "drizzle-kit": "^0.31.0",
+    "esbuild": "^0.28.2",
     "jest": "^29.7.0",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.5",
