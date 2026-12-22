@@ -1,4 +1,5 @@
 import { safeStartupMessage } from './startup-failure';
+import { sendFailureHint } from './auth/auth.service';
 import { createHmac } from 'crypto';
 import { LedgerService, Accounts } from './ledger/ledger.service';
 import { ListingsService } from './listings/listings.service';
@@ -180,5 +181,18 @@ describe('start-up failure messages', () => {
   });
   it('names missing settings', () => {
     expect(safeStartupMessage(new Error('Missing required environment variables: JWT_SECRET'))).toMatch(/JWT_SECRET.*Add them in Vercel/);
+  });
+});
+
+describe('email send failure hints', () => {
+  it('explains a rejected Gmail login without secrets', () => {
+    const h = sendFailureHint(Object.assign(new Error('Invalid login: 535-5.7.8 Username and Password not accepted'), { code: 'EAUTH', responseCode: 535 }));
+    expect(h).toMatch(/Gmail rejected the sign-in/);
+  });
+  it('explains a connection problem', () => {
+    expect(sendFailureHint(Object.assign(new Error('Connection timeout'), { code: 'ETIMEDOUT' }))).toMatch(/connect to Gmail/);
+  });
+  it('says nothing for unknown errors', () => {
+    expect(sendFailureHint(new Error('something else'))).toBe('');
   });
 });

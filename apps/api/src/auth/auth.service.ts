@@ -78,7 +78,7 @@ export class AuthService {
       if (err instanceof DomainError) throw err;
       // The provider's own error stays in the server log, not the response.
       this.logger.error(`Could not send ${to.kind === 'email' ? 'an email' : 'an SMS'} code: ${(err as Error).message}`);
-      throw unavailable(`We couldn't send the code right now. Please try again in a few minutes.`);
+      throw unavailable(`We couldn't send the code right now. Please try again in a few minutes.${sendFailureHint(err)}`);
     }
 
     await this.db.insert(otpChallenges).values({
@@ -164,4 +164,26 @@ export class AuthService {
     this.logger.log(`Gave the admin role to a listed ${to.kind === 'email' ? 'email' : 'phone'} on sign-in`);
     return promoted;
   }
+}
+
+/**
+ * A short, safe reason for a failed send, so the person setting up the site
+ * can tell what to fix without reading server logs. Never includes secrets.
+ */
+export function sendFailureHint(err: unknown): string {
+  const e = err as { code?: string; responseCode?: number; message?: string };
+  const text = `${e.code ?? ''} ${e.responseCode ?? ''} ${e.message ?? ''}`;
+  if (/EAUTH|535|534|Username and Password not accepted|Application-specific password required/i.test(text)) {
+    return ' (Reason: Gmail rejected the sign-in. Check GMAIL_USER is the full address and GMAIL_APP_PASSWORD is a current app password from that same account.)';
+  }
+  if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ENOTFOUND|ESOCKET|timeout/i.test(text)) {
+    return " (Reason: the server couldn't connect to Gmail.)";
+  }
+  if (/550|552|554|quota|limit|rate/i.test(text)) {
+    return ' (Reason: Gmail is refusing to send more emails right now, likely a daily limit.)';
+  }
+  if (/EENVELOPE|recipient|invalid.*address/i.test(text)) {
+    return ' (Reason: the email address was not accepted.)';
+  }
+  return '';
 }

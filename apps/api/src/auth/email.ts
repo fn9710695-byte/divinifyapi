@@ -41,13 +41,17 @@ export class GmailEmailSender implements EmailSender {
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
-      auth: { user, pass: appPassword.replace(/\s+/g, '') },
+      auth: { user: user.trim(), pass: appPassword.replace(/\s+/g, '') },
+      // Fail fast inside a serverless function instead of hanging.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
     });
   }
 
   async sendOtp(email: string, code: string, ttlMinutes: number) {
     await this.transport.sendMail({
-      from: { name: this.fromName, address: this.user },
+      from: { name: this.fromName, address: this.user.trim() },
       to: email,
       subject: `${code} is your ${this.fromName} sign-in code`,
       text:
