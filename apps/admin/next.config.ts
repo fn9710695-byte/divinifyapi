@@ -6,14 +6,16 @@ import type { NextConfig } from 'next';
  * (the main site's address, e.g. https://divinifyy.vercel.app), so the
  * browser never calls another domain and no CORS set-up is needed.
  */
+/** The live main site, used on Vercel when API_ORIGIN isn't set (or points at this machine). */
+const LIVE_API = 'https://divinifyapi-3nm2.vercel.app';
+
 function readApiOrigin(): string {
   const raw = (process.env.API_ORIGIN ?? '').trim().replace(/^["']|["']$/g, '');
-  if (!raw) {
+  const local = /^(https?:\/\/)?(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?/i.test(raw);
+  if (!raw || (local && process.env.VERCEL)) {
     if (process.env.VERCEL) {
-      throw new Error(
-        'API_ORIGIN is not set. In Vercel, open this admin project > Settings > Environment Variables, ' +
-          'add API_ORIGIN = your main site address (for example https://divinifyapi-3nm2.vercel.app), then redeploy.',
-      );
+      console.warn(`API_ORIGIN is ${raw ? 'a local address' : 'not set'}; using ${LIVE_API}`);
+      return LIVE_API;
     }
     return 'http://localhost:4000';
   }
