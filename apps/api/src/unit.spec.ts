@@ -124,7 +124,7 @@ describe('storefront and listing rules', () => {
   it('validates store addresses', () => {
     expect(() => StorefrontsService.validateSlug('mufti-ahmed-hyderabad')).not.toThrow();
     expect(() => StorefrontsService.validateSlug('Mufti Ahmed')).toThrow();
-    expect(() => StorefrontsService.validateSlug('admin')).toThrow(/reserved/);
+    expect(() => StorefrontsService.validateSlug('admin')).toThrow(/Divinifyy's own pages/);
     expect(() => StorefrontsService.validateSlug('a--b')).toThrow();
   });
 
