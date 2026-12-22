@@ -173,7 +173,10 @@ export class AuthService {
 export function sendFailureHint(err: unknown): string {
   const e = err as { code?: string; responseCode?: number; message?: string };
   const text = `${e.code ?? ''} ${e.responseCode ?? ''} ${e.message ?? ''}`;
-  if (/EAUTH|535|534|Username and Password not accepted|Application-specific password required/i.test(text)) {
+  if (/534|Application-specific password required/i.test(text)) {
+    return " (Reason: Gmail wants an app password. GMAIL_APP_PASSWORD looks like a normal Gmail password: create an app password at myaccount.google.com/apppasswords.)";
+  }
+  if (/EAUTH|535|Username and Password not accepted/i.test(text)) {
     return ' (Reason: Gmail rejected the sign-in. Check GMAIL_USER is the full address and GMAIL_APP_PASSWORD is a current app password from that same account.)';
   }
   if (/ETIMEDOUT|ECONNECTION|ECONNREFUSED|ENOTFOUND|ESOCKET|timeout/i.test(text)) {

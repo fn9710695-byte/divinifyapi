@@ -32,16 +32,17 @@ export class DisabledEmailSender implements EmailSender {
 export class GmailEmailSender implements EmailSender {
   private readonly transport: Transporter;
 
-  constructor(
-    private readonly user: string,
-    appPassword: string,
-    private readonly fromName: string,
-  ) {
+  private readonly user: string;
+
+  constructor(user: string, appPassword: string, private readonly fromName: string) {
+    // Forgive copy-paste slips: surrounding quotes, spaces and line breaks.
+    const clean = (v: string) => v.trim().replace(/^['"]+|['"]+$/g, '').trim();
+    this.user = clean(user);
     this.transport = createTransport({
       host: 'smtp.gmail.com',
       port: 465,
       secure: true,
-      auth: { user: user.trim(), pass: appPassword.replace(/\s+/g, '') },
+      auth: { user: this.user, pass: clean(appPassword).replace(/\s+/g, '') },
       // Fail fast inside a serverless function instead of hanging.
       connectionTimeout: 10_000,
       greetingTimeout: 10_000,
@@ -51,7 +52,7 @@ export class GmailEmailSender implements EmailSender {
 
   async sendOtp(email: string, code: string, ttlMinutes: number) {
     await this.transport.sendMail({
-      from: { name: this.fromName, address: this.user.trim() },
+      from: { name: this.fromName, address: this.user },
       to: email,
       subject: `${code} is your ${this.fromName} sign-in code`,
       text:
